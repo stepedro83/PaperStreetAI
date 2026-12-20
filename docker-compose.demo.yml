@@ -1,0 +1,25 @@
+# =============================================================================
+# PaperStreetAI — 30-Second Zero-Credential Demo Mode
+# Usage:
+#   docker compose -f docker-compose.demo.yml up --build
+# Open:
+#   http://127.0.0.1:8088
+# =============================================================================
+
+services:
+  dashboard-demo:
+    build:
+      context: .
+      dockerfile: docker/demo.Dockerfile
+    container_name: paperstreet-demo
+    ports:
+      - "127.0.0.1:8088:8088"
+    environment:
+      TZ: ${TIMEZONE:-UTC}
+      WIKI_DIR: /wiki
+      HOMELAB_DOMAIN: paperstreet.local
+      DASHBOARD_PORT: "8088"
+      DEMO_MODE: "true"
+    volumes:
+      - ./demo-wiki:/wiki:ro
+    restart: unless-stopped

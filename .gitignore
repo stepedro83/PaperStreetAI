@@ -1,0 +1,24 @@
+# Secrets & local runtime state (NEVER commit)
+.env
+.env.local
+state/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.key
+*.pem
+*.crt
+*.apk
+
+# Personal wiki (keep private in its own Git repo)
+knowledge-wiki/
+
+# Python / Node / OS
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.DS_Store
+*.log
+*.tmp
