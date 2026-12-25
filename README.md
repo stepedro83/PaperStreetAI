@@ -1,22 +1,102 @@
-# PaperStreetAI
+<div align="center">
 
-> **First rule of self-hosting: your private data never leaves Paper Street.**
+# 🫧 PaperStreetAI
 
-**PaperStreetAI** is a **security-first, zero-token-first Personal AI Homelab & Compiled LLM Wiki** running in Docker Compose.
+### *First rule of self-hosting: your private data never leaves Paper Street.*
 
-Instead of blindly stuffing raw emails, chats, and PDFs into a heavy vector database—or exposing an unguarded agent to prompt injections—PaperStreetAI compiles your incoming signals into a **plain, Git-versioned Markdown Knowledge Graph**, surrounded by **defense-in-depth container isolation** and **zero-token automation** wherever an LLM isn't needed.
+**A security-first, zero-token-first Personal AI Homelab & Compiled LLM Knowledge Graph.**  
+Pure Python stdlib core • Hybrid Local GPU ↔ Cloud LLM routing • Hardened Docker stack • Installable as a library.
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-f472b6.svg?style=flat-square)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-fb7185.svg?style=flat-square)](pyproject.toml)
+[![Zero PyPI Deps](https://img.shields.io/badge/Core%20Dependencies-0%20(stdlib)-34d399.svg?style=flat-square)](pyproject.toml)
+[![Docker Compose](https://img.shields.io/badge/Deploy-Docker%20Compose-38bdf8.svg?style=flat-square)](docker-compose.demo.yml)
+
+</div>
 
 ---
 
 ## Why PaperStreetAI?
 
-| Pillar | What it does |
-|---|---|
-| **Defense-in-Depth Security** | WhatsApp SQLite mounted `:ro` at the kernel level, per-container `tmpfs` MCP isolation, pre-LLM Unicode/injection sanitization with randomized untrusted XML boundaries, mandatory idempotent AI-assistant outbound prefix enforced in Go, zero exposed ports behind Caddy/Authelia. |
-| **Zero-Token Where Possible** | Local **Tesseract OCR** (`ita+eng+deu+fra`), deterministic Morning Briefing, nightly **context auto-reset** (keeps UI history visible, clears model `conversation_id`), 2-way Web ↔ Telegram chat sync, and automatic Git sync — all at **0 LLM tokens**. |
-| **Compiled LLM Wiki + Source Viewer** | Human-readable Markdown vault with `[[wikilinks]]`, interactive Canvas Knowledge Graph with golden RAG/search highlighting, and direct access to original sources (full read-only WhatsApp thread modal, Gmail deep-links, Google Drive links, Home Assistant entities). |
-| **Pluggable LLM Runner** | Bring your own backend via `scripts/llm_runner.py`: `agy`, `claude`, `codex`, `ollama`, or any `openai-compat` endpoint. |
-| **Zero-Bloat UI** | Single-file Python/HTML/JS dashboard + installable PWA (no React/Webpack build chain). Runs comfortably on a tiny mini-PC. |
+Most personal AI setups dump raw emails, chats, and PDFs into a heavy black-box vector DB — or hand an unguarded agent full write access to your life.
+
+**PaperStreetAI** flips the model:
+- **Compiled, human-readable memory:** incoming signals (Gmail, Drive, WhatsApp, OCR scans, voice notes) are distilled into a plain, Git-versioned **Markdown Knowledge Graph** with `[[wikilinks]]` and local hybrid RAG.
+- **Zero-token wherever an LLM isn't needed:** local Tesseract OCR, deterministic Morning Briefing, automatic expired-item pruning, nightly context reset, and Git sync all run at **0 LLM tokens**.
+- **Hybrid Local ↔ Cloud Intelligence:** run on a local GPU (Strata / Ollama / vLLM) with **Wake-on-LAN** auto-wake and bidirectional fallback to cloud models (`agy`, `claude`, `codex`, OpenAI-compatible).
+- **Defense-in-Depth by default:** `:ro` kernel mounts for WhatsApp SQLite, `tmpfs` MCP configs, prompt-injection sanitization with randomized XML boundaries, and zero external Python dependencies in the core package.
+
+---
+
+## 🤖 Install with Your AI Agent (Recommended)
+
+Don't waste 30 minutes reading manual setup docs — hand this prompt directly to **Antigravity, Claude Code, Codex, OpenCode, or Cursor**:
+
+```text
+Install and configure PaperStreetAI (https://github.com/stepedro83/PaperStreetAI) for my environment.
+
+Follow these steps:
+1. Ask me 4 quick questions before writing any config:
+   - Do I want the 30-second zero-credentials demo, the standalone Python package (`paperstreet-ai`), or the full Docker homelab stack?
+   - Where should my Git-backed `knowledge-wiki` live?
+   - Which LLM backend do I want to use (`ollama` / `openai-compat` local GPU, `agy`, `claude`, `codex`, or hybrid local+cloud with fallback)?
+   - Which optional integrations should be enabled (Telegram, Home Assistant, Gmail/Calendar/Drive, WhatsApp read-only, SearXNG web search, Wake-on-LAN GPU wake)?
+2. Clone the repo (or install the package with `pip install --no-deps git+https://github.com/stepedro83/PaperStreetAI.git`).
+3. Create `.env` from `.env.example` with `chmod 600 .env`, filling in only the integrations I chose — NEVER print or commit secrets.
+4. Start the stack (or demo) and verify end-to-end health:
+   - `python3 -c "import paperstreet, paperstreet.tools; print('OK')"`
+   - `paperstreet-prune-urgent --dry-run`
+   - `paperstreet-briefing --dry-run`
+5. Report the live dashboard URL and a short summary of what's active.
+```
+
+> **Tip:** Already have your own homelab repo? Ask your agent to install `paperstreet-ai` directly from GitHub into your container image (`uv pip install --system --no-deps git+https://github.com/stepedro83/PaperStreetAI.git`) so your homelab stays 100% deduplicated.
+
+---
+
+## ✨ What's Inside
+
+<table>
+<tr>
+<td width="50%">
+
+### 🧠 Compiled Wiki & Auto-Pruning
+- Plain Markdown vault (`entities/`, `concepts/`, `sources/`, `syntheses/`)
+- Interactive **Canvas Knowledge Graph** with golden RAG highlighting
+- **Auto-pruning** of expired urgent items & duplicates (`paperstreet-prune-urgent`)
+- Read-only **Original Source Viewer** (WhatsApp threads, Gmail & Drive links)
+
+</td>
+<td width="50%">
+
+### ⚡ Hybrid Local GPU ↔ Cloud
+- 4 routing modes: `local`, `auto` (Local → Cloud), `cloud_first` (Cloud → Local), `cloud`
+- **Host-network WoL Relay** (`paperstreet-wol-relay`) wakes sleeping GPU rigs from Docker bridge containers
+- Full **tool-calling parity** for local models (`paperstreet.tools`): Wiki RAG, Home Assistant, Google Workspace, WhatsApp, SearXNG, SIP Voice
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+### 🛡️ Defense-in-Depth Security
+- WhatsApp SQLite mounted **read-only (`:ro`)** at the kernel level
+- Pre-LLM Unicode & prompt-injection sanitizer (`scripts/sanitize.py`)
+- Randomized untrusted XML delimiters + mandatory AI outbound prefix
+- Zero exposed ports behind reverse proxy + 2FA
+
+</td>
+<td width="50%">
+
+### 💸 Zero-Token Automation
+- **Local Tesseract OCR** (`ita+eng+deu+fra`) — 0 tokens
+- **Morning Briefing** (Calendar + open urgents + Home Assistant) — 0 tokens
+- **Nightly context auto-reset** (keeps UI chat visible, resets model session) — 0 tokens
+- **Zero-bloat UI**: single-file Python/HTML/JS dashboard + installable PWA
+
+</td>
+</tr>
+</table>
 
 ---
 
@@ -24,75 +104,91 @@ Instead of blindly stuffing raw emails, chats, and PDFs into a heavy vector data
 
 ```mermaid
 flowchart LR
-    subgraph Channels["User Channels"]
+    subgraph Channels["Channels"]
         Web["Web Dashboard / PWA"]
         TG["Telegram Bot"]
-        Voice["Voice / Phone (optional)"]
+        Mobile["Mobile / Voice / SIP"]
     end
 
-    subgraph Core["Hardened Core (agy-net)"]
-        Dash["dashboard (Python + Canvas Graph)"]
-        TGB["telegram-bridge (shared_chat + flock)"]
-        EW["event-watcher (WA / Gmail / HA / Frigate)"]
-        Cron["agy-cron (supercronic + quota cap)"]
-        LLM["Pluggable LLM Runner"]
+    subgraph Core["Hardened Runtime (paperstreet-ai)"]
+        Dash["Dashboard + Canvas Graph"]
+        TGB["Telegram Bridge (shared_chat)"]
+        EW["Event Watcher (WA / Gmail / HA / Frigate)"]
+        Cron["Supercronic (Backfill / Weaver / Briefing / Prune)"]
+        Router["Hybrid LLM Router + Tools"]
+    end
+
+    subgraph Compute["Pluggable LLMs"]
+        Local["Local GPU (Strata / Ollama / vLLM) + WoL Relay"]
+        Cloud["Cloud (agy / Claude / Codex / OpenAI-compat)"]
     end
 
     subgraph Data["Local Single Source of Truth"]
-        Wiki["Git Markdown Wiki + RAG"]
-        WA["whatsapp-bridge (:ro SQLite)"]
-        OCR["Local Tesseract OCR (0 tokens)"]
+        Wiki["Git Markdown Wiki + Hybrid RAG"]
+        WA["WhatsApp Bridge (:ro SQLite)"]
+        Search["Self-Hosted SearXNG MCP"]
     end
 
     Web <--> Dash
     TG <--> TGB
+    Mobile <--> Dash
     Dash <-->|2-way sync, 0 tokens| TGB
-    Dash --> Wiki
-    Dash --> OCR
-    EW -->|sanitize + tmpfs MCP| LLM
-    Cron -->|0-token preflight| LLM
+    EW -->|sanitize| Router
+    Cron -->|0-token preflight| Router
+    Router <--> Local
+    Router <--> Cloud
+    Router --> Wiki
+    Router --> Search
     WA -.->|:ro mount| EW
     WA -.->|:ro mount| Dash
-    LLM --> Wiki
 ```
 
 ---
 
-## Try the 30-Second Interactive Demo (Zero Credentials Needed)
+## 📦 Installable Python Package & CLIs
 
-Explore the live Dashboard, Knowledge Graph, golden search highlighting, Original Sources bar, and **complete self-documenting guides** inside `./demo-wiki/`:
+The core library (`paperstreet/`) has **zero external Python dependencies** (pure stdlib) and installs cleanly anywhere:
 
 ```bash
-git clone git@github.com:stepedro83/PaperStreetAI.git
-cd PaperStreetAI
+pip install --no-deps git+https://github.com/stepedro83/PaperStreetAI.git
+```
+
+| CLI Command | Purpose |
+|---|---|
+| `paperstreet-briefing` | Zero-token Morning Briefing (Google Calendar + open urgents + Home Assistant) |
+| `paperstreet-prune-urgent` | Deterministically prunes expired (`>2d`) & duplicate entries in `urgent-action-items.md` |
+| `paperstreet-backfill` | Local LLM backfill for Gmail, Google Drive & WhatsApp SQLite (`:ro`) |
+| `paperstreet-weave` | Local LLM Knowledge Graph weaver (links entities, concepts & deadlines) |
+| `paperstreet-searxng-mcp` | Zero-dependency MCP stdio server for self-hosted SearXNG web search + SSRF-safe fetch |
+| `paperstreet-wol-relay` | Minimal host-network Wake-on-LAN HTTP micro-relay for Docker bridge containers |
+
+---
+
+## ⚡ 30-Second Interactive Demo (Zero Credentials)
+
+Want to click around first? Spin up the self-contained demo with the interactive Knowledge Graph and built-in documentation vault:
+
+```bash
+git clone https://github.com/stepedro83/PaperStreetAI.git && cd PaperStreetAI
 docker compose -f docker-compose.demo.yml up --build
 ```
 
-Open **`http://127.0.0.1:8088`** and click the **Knowledge Base** tab. Everything you need to **use, operate, patch, extend, and contribute** to PaperStreetAI is right inside the interactive wiki graph!
+Open **`http://127.0.0.1:8088`** → **Knowledge Base**.
 
 ---
 
-## Quick Start (Full Homelab Stack)
-
-1. Copy the environment template and secure it:
-   ```bash
-   cp .env.example .env && chmod 600 .env
-   ```
-2. Edit `.env` to pick your `LLM_RUNNER` (`agy`, `claude`, `codex`, `ollama`, or `openai-compat`), timezone, and optional integrations.
-3. Review the step-by-step guides in [`demo-wiki/wiki/concepts/getting-started.md`](demo-wiki/wiki/concepts/getting-started.md) and [`demo-wiki/wiki/concepts/architecture.md`](demo-wiki/wiki/concepts/architecture.md).
-
----
-
-## Documentation (Lives Inside `demo-wiki/`)
+## 📚 Self-Documenting Vault (`demo-wiki/`)
 
 - [`architecture.md`](demo-wiki/wiki/concepts/architecture.md) — Container isolation, `:ro` mounts, `tmpfs` MCP configs, prompt-injection boundaries.
 - [`getting-started.md`](demo-wiki/wiki/concepts/getting-started.md) — Demo mode, `.env` configuration, and first run.
-- [`operations-and-patching.md`](demo-wiki/wiki/concepts/operations-and-patching.md) — Day-2 ops, upgrades, safe patching, Git backups, local OCR backfill, troubleshooting.
+- [`operations-and-patching.md`](demo-wiki/wiki/concepts/operations-and-patching.md) — Day-2 ops, upgrades, safe patching, Git backups, local OCR backfill.
 - [`extending-and-plugins.md`](demo-wiki/wiki/concepts/extending-and-plugins.md) — Adding MCP servers, ingestion sources, 0-token cron jobs, and custom LLM providers.
 - [`contributing.md`](demo-wiki/wiki/concepts/contributing.md) — PR workflow, coding standards, zero-PII checklist, and tests.
 
 ---
 
-## License
+<div align="center">
 
-[MIT](LICENSE) — built for the self-hosted community.
+**[MIT License](LICENSE)** — Built for the self-hosted community.
+
+</div>
