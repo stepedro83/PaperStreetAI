@@ -1,0 +1,40 @@
+"""Strict read-only SQLite helper for the WhatsApp store (messages.db)."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+
+DEFAULT_WA_DB = os.environ.get("WA_DB_PATH", "/home/agy/whatsapp-store/messages.db")
+
+
+def fetch_chat_messages(chat_jid: str, limit: int = 200, db_path: str | None = None) -> list[dict]:
+    path = db_path or DEFAULT_WA_DB
+    if not path or not os.path.isfile(path):
+        return []
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    try:
+        cur = conn.execute(
+            """
+            SELECT timestamp, is_from_me, sender, content, media_type, filename
+            FROM messages
+            WHERE chat_jid = ?
+            ORDER BY timestamp DESC
+            LIMIT ?
+            """,
+            (chat_jid, limit),
+        )
+        rows = cur.fetchall()
+    finally:
+        conn.close()
+
+    out = []
+    for ts, is_from_me, sender, content, media_type, filename in reversed(rows):
+        txt = (content or "").strip()
+        if not txt and media_type:
+            txt = f"[{media_type}{f': {filename}' if filename else ''}]"
+        if not txt:
+            continue
+        who = os.environ.get("OWNER_NAME", "Owner") if is_from_me else (sender or "contact")
+        out.append({"ts": str(ts or ""), "who": str(who), "text": txt[:500]})
+    return out

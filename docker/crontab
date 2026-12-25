@@ -1,5 +1,8 @@
+# Auto-prune expired (>2d) & duplicate items in urgent-action-items.md (every 6h, 0 LLM tokens)
+0 */6 * * * paperstreet-prune-urgent
+
 # Daily Morning Briefing ("Telegram di sveglia" — 07:30 local TZ, 0 LLM tokens)
-30 7 * * * python3 /home/agy/agy-homelab/scripts/morning_briefing.py
+30 7 * * * paperstreet-briefing
 
 # Antigravity ultra-low-token bi-hourly indexing cron (08:00-20:00 container TZ)
 # Hard cap <= 50% 5h tokens; mandatory 20:00 evening Telegram recap.

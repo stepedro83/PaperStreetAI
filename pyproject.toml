@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paperstreet-ai"
+version = "0.2.0"
+description = "Self-hosted Personal AI Knowledge Wiki & Homelab Automation Core (zero external Python dependencies)"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+paperstreet-prune-urgent = "paperstreet.prune_urgent:main"
+paperstreet-briefing = "paperstreet.morning_briefing:main"
+paperstreet-backfill = "paperstreet.local_backfill:main"
+paperstreet-weave = "paperstreet.local_weave:main"
+paperstreet-searxng-mcp = "paperstreet.searxng_mcp:main"
+paperstreet-wol-relay = "paperstreet.wol_relay:main"
+
+[tool.setuptools.packages.find]
+include = ["paperstreet*"]
