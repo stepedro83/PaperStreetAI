@@ -16,7 +16,8 @@ Related: [[concepts/getting-started|Getting Started]] · [[concepts/extending-an
    - `event-watcher`, `cron`, `telegram-bridge`, and `dashboard` mount it strictly `:ro`.
 2. **Per-Container `tmpfs` MCP Isolation**
    - Each agent container renders its own `mcp_config.json` on an isolated `tmpfs` mount.
-   - Untrusted-input workers (`cron`, `event-watcher`) never receive privileged MCP tools (smart home control, browser CDP, financial APIs).
+   - Untrusted-input workers (`cron`, `event-watcher`) never receive privileged MCP tools (smart home control, browser CDP, financial APIs, or outbound WhatsApp send).
+   - Trusted interactive `/ai` commands detected by `event-watcher` are delegated over an authenticated internal API (`POST /api/internal/wa-ai`) to `dashboard`, keeping both `event-watcher` and `cron` strictly isolated.
 3. **Pre-LLM Prompt-Injection Sanitization (`scripts/sanitize.py`)**
    - Strips zero-width and bidirectional Unicode obfuscation.
    - Flags suspicious instruction-override phrases.

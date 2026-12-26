@@ -110,6 +110,7 @@ Follow these steps:
 
 ### 🛡️ Defense-in-Depth Security
 - WhatsApp SQLite mounted **read-only (`:ro`)** at the kernel level
+- Strict per-container `tmpfs` MCP isolation: `cron` & `event-watcher` have zero privileged MCPs (no HA, browser CDP, IBKR, or WA-send); trusted `/ai` commands delegate to `dashboard` over an authenticated internal API
 - Pre-LLM Unicode & prompt-injection sanitizer (`scripts/sanitize.py`)
 - Randomized untrusted XML delimiters + mandatory AI outbound prefix
 - Zero exposed ports behind reverse proxy + 2FA
@@ -140,10 +141,14 @@ flowchart LR
     end
 
     subgraph Core["Hardened Runtime (paperstreet-ai)"]
-        Dash["Dashboard + Canvas Graph"]
-        TGB["Telegram Bridge (shared_chat)"]
-        EW["Event Watcher (WA / Gmail / HA / Frigate)"]
-        Cron["Supercronic (Backfill / Weaver / Briefing / Prune)"]
+        subgraph Trusted["Trusted Interactive (Full MCPs)"]
+            Dash["Dashboard + Canvas Graph"]
+            TGB["Telegram Bridge (shared_chat)"]
+        end
+        subgraph Isolated["Isolated Workers (No HA / Brave / IBKR / WA-Send)"]
+            EW["Event Watcher (WA / Gmail / HA / Frigate)"]
+            Cron["Supercronic (Backfill / Weaver / Briefing / Prune)"]
+        end
         Router["Hybrid LLM Router + Tools"]
     end
 
@@ -161,15 +166,19 @@ flowchart LR
     Web <--> Dash
     TG <--> TGB
     Mobile <--> Dash
-    Dash <-->|2-way sync, 0 tokens| TGB
-    EW -->|sanitize| Router
-    Cron -->|0-token preflight| Router
+    Dash <-->|"2-way sync, 0 tokens"| TGB
+    EW -->|"trusted /ai (Bearer API)"| Dash
+    EW -->|"untrusted events (sanitized)"| Router
+    Cron -->|"0-token preflight"| Router
+    Dash <--> Router
+    TGB <--> Router
     Router <--> Local
     Router <--> Cloud
     Router --> Wiki
     Router --> Search
-    WA -.->|:ro mount| EW
-    WA -.->|:ro mount| Dash
+    WA -.->|":ro mount"| EW
+    WA -.->|":ro mount"| Cron
+    WA -.->|":ro mount"| Dash
 ```
 
 ---
