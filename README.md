@@ -54,6 +54,35 @@ Follow these steps:
 
 ---
 
+## 📸 Screenshots
+
+*Captured directly from the zero-credential `demo-wiki` sandbox — zero personal data.*
+
+<table>
+<tr>
+<td width="50%" align="center">
+<img src="docs/screenshots/dashboard-marla.png" alt="PaperStreetAI Dashboard & Marla Chat" />
+<br /><sub><b>Marla Chat, Action Items &amp; Live Service Badges</b></sub>
+</td>
+<td width="50%" align="center">
+<img src="docs/screenshots/knowledge-graph.png" alt="Interactive Knowledge Graph" />
+<br /><sub><b>Interactive Canvas Knowledge Graph</b></sub>
+</td>
+</tr>
+<tr>
+<td width="50%" align="center">
+<img src="docs/screenshots/knowledge-note.png" alt="Compiled Markdown Note Viewer" />
+<br /><sub><b>Compiled Markdown Note Viewer &amp; Wikilinks</b></sub>
+</td>
+<td width="50%" align="center">
+<img src="docs/screenshots/llm-routing.png" alt="Hybrid Local GPU and Cloud LLM Routing" />
+<br /><sub><b>Hybrid Local GPU ↔ Cloud Routing, WoL &amp; Backfill</b></sub>
+</td>
+</tr>
+</table>
+
+---
+
 ## ✨ What's Inside
 
 <table>

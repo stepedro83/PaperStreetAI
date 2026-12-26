@@ -35,6 +35,7 @@ USER_EMAIL = os.environ.get("USER_EMAIL", "")
 HA_URL = os.environ.get("HA_URL", "").strip().rstrip("/")
 HA_TOKEN = os.environ.get("HA_TOKEN", "").strip()
 PORT = int(os.environ.get("DASHBOARD_PORT", "8088"))
+DEMO_MODE = os.environ.get("DEMO_MODE", "").lower() in ("1", "true", "yes")
 MOBILE_API_TOKEN = os.environ.get("MOBILE_API_TOKEN", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 TELEGRAM_CONFIG_DIR = os.environ.get("TELEGRAM_CONFIG_DIR", os.path.join(HOME, ".config", "agy-telegram"))
@@ -124,8 +125,9 @@ def start_batch_import(max_batches=None):
     label = "Batch import"
     if max_batches is not None:
         try:
-            n = max(1, min(10, int(max_batches)))
+            n = max(1, min(200, int(max_batches)))
             extra_env["MAX_BATCHES_PER_RUN"] = str(n)
+            extra_env["MAX_LOCAL_BATCHES"] = str(n)
             label = f"Batch import (max {n} batch{'es' if n != 1 else ''})"
         except (TypeError, ValueError):
             pass
@@ -168,7 +170,7 @@ def start_graph_weave(max_batches=4, skip_quota=False):
     if not os.path.isfile(script):
         return False, f"Graph weaver script not found: {script}"
     try:
-        n = max(1, min(15, int(max_batches)))
+        n = max(1, min(200, int(max_batches)))
     except (TypeError, ValueError):
         n = 4
     extra_env = {
@@ -202,10 +204,41 @@ def _load_mobile_chat():
     default = {"conversation_id": None, "next_id": 1, "messages": []}
     data = load_json(MOBILE_CHAT_PATH, default)
     if not isinstance(data, dict):
-        return default
+        data = default
     data.setdefault("conversation_id", None)
     data.setdefault("next_id", 1)
     data.setdefault("messages", [])
+    if DEMO_MODE and not data["messages"]:
+        return {
+            "conversation_id": "demo-session",
+            "next_id": 5,
+            "messages": [
+                {
+                    "id": 1,
+                    "role": "user",
+                    "text": "Give me a quick overview of the PaperStreetAI security model.",
+                    "ts": "2026-12-26T09:10:00",
+                },
+                {
+                    "id": 2,
+                    "role": "assistant",
+                    "text": "Your vault stays local in Git-backed Markdown. WhatsApp SQLite is mounted read-only (:ro) at the kernel level, MCP configs live on tmpfs, and incoming emails/messages pass through Unicode & prompt-injection sanitization inside randomized XML boundaries before reaching any LLM.",
+                    "ts": "2026-12-26T09:10:04",
+                },
+                {
+                    "id": 3,
+                    "role": "user",
+                    "text": "What's on the demo action items list?",
+                    "ts": "2026-12-26T09:12:15",
+                },
+                {
+                    "id": 4,
+                    "role": "assistant",
+                    "text": "From `wiki/syntheses/urgent-action-items.md`:\n• Explore Architecture & Security Model in the Knowledge Graph\n• Run Getting Started to pick your LLM_RUNNER (local GPU or cloud)\n• Check the demo Gmail thread and scanned PDF (local Tesseract OCR, 0 tokens)\n• Read the Contributing Guide if you want to submit a PR",
+                    "ts": "2026-12-26T09:12:18",
+                },
+            ],
+        }
     return data
 
 
@@ -263,7 +296,7 @@ def _run_mobile_turn(user_text="", audio_path=None, want_tts=False, reset=False,
 
         conv_id = None if reset else get_shared_conversation_id()
         hints = (
-            "[Context: AGY Assistant (Web / Mobile / Telegram 2-way synced). Reply clearly and concisely. "
+            "[Context: PaperStreetAI (Web / Mobile / Telegram 2-way synced). Reply clearly and concisely. "
             "You have full access to Knowledge Wiki (`/home/agy/agy-homelab/scripts/wiki_rag.py`), Gmail, Calendar, Drive, WhatsApp, Home Assistant, "
             "Media Stack Radarr/Sonarr/Lidarr (`/home/agy/agy-homelab/scripts/media_ctl.py`), "
             "Frigate Vision Library (`/home/agy/agy-homelab/scripts/vision_library.py`), "
@@ -351,6 +384,58 @@ def get_token_recap():
             except Exception as e:
                 _QUOTA_CACHE["data"] = {"ok": False, "reason": str(e)}
     return _QUOTA_CACHE.get("data") or {"ok": False, "reason": "quota_check.py unavailable"}
+
+
+_SEARXNG_CACHE = {"ts": 0.0, "status": "off"}
+_EXTRA_SVCS_CACHE = {"ts": 0.0, "data": {}}
+
+
+def get_extra_services_status():
+    """Cached (20s) live status for SIP Voice, Local GPU LLM, CUPS Printer & IBKR MCP."""
+    now = time.time()
+    if now - _EXTRA_SVCS_CACHE["ts"] < 20 and _EXTRA_SVCS_CACHE["data"]:
+        return _EXTRA_SVCS_CACHE["data"]
+    _EXTRA_SVCS_CACHE["ts"] = now
+    res = {"sip_voice": False, "local_llm": False, "cups_printer": False, "ibkr_mcp": False}
+    try:
+        with urllib.request.urlopen("http://agy-voice-bridge:8090/health", timeout=2) as resp:
+            vd = json.loads(resp.read().decode("utf-8"))
+        sip = vd.get("sip") or {}
+        res["sip_voice"] = bool(sip.get("enabled") and sip.get("registered"))
+    except Exception:
+        pass
+    try:
+        sys.path.insert(0, os.path.join(HOMELAB_DIR, "scripts"))
+        import vecna_ctl
+        cfg = vecna_ctl.load_routing()
+        st = vecna_ctl.check_online(str(cfg.get("vecna_host")), int(cfg.get("vecna_port")), timeout=1.2)
+        res["local_llm"] = bool(st.get("online"))
+    except Exception:
+        pass
+    try:
+        with socket.create_connection(("agy-cups", 631), timeout=1.5):
+            res["cups_printer"] = True
+    except Exception:
+        pass
+    tok_path = os.path.join(HOME, ".config", "agy-ibkr", "tokens.json")
+    res["ibkr_mcp"] = os.path.isfile(tok_path) and os.path.getsize(tok_path) > 50
+    _EXTRA_SVCS_CACHE["data"] = res
+    return res
+
+
+def get_searxng_status():
+    """Return True if internal SearXNG responds on agy-net (cached 20s, zero external query)."""
+    now = time.time()
+    if now - _SEARXNG_CACHE["ts"] < 20:
+        return _SEARXNG_CACHE["status"]
+    _SEARXNG_CACHE["ts"] = now
+    url = os.environ.get("SEARXNG_URL", "http://searxng:8080").rstrip("/") + "/"
+    try:
+        with urllib.request.urlopen(url, timeout=2) as resp:
+            _SEARXNG_CACHE["status"] = resp.status == 200
+    except Exception:
+        _SEARXNG_CACHE["status"] = False
+    return _SEARXNG_CACHE["status"]
 
 
 def get_ha_status():
@@ -599,7 +684,7 @@ def _extract_original_sources(content, norm_rel):
                 break
 
     # 4. Home Assistant entities (up to 4 unique entities)
-    ha_dom = os.environ.get("HOMELAB_DOMAIN", "paperstreet.home.arpa")
+    ha_dom = os.environ.get("HOMELAB_DOMAIN", "paperstreet.local")
     ha_cnt = 0
     for eid in _HA_ENTITY_RE.findall(content):
         if eid not in seen:
@@ -789,6 +874,411 @@ def search_kb_notes(query, category=None, limit=20):
     return {"mode": "fallback", "results": results[:limit]}
 
 
+_AUTH_HEALTH_CACHE = {"ts": 0.0, "data": None}
+
+
+def _iso_age_label(ts_epoch):
+    if not ts_epoch:
+        return "unknown"
+    delta = max(0, int(time.time() - ts_epoch))
+    if delta < 60:
+        return f"{delta}s ago"
+    if delta < 3600:
+        return f"{delta // 60}m ago"
+    if delta < 86400:
+        return f"{delta // 3600}h {(delta % 3600) // 60}m ago"
+    return f"{delta // 86400}d {(delta % 86400) // 3600}h ago"
+
+
+def collect_auth_health(force=False):
+    """Deep live authentication & token health check for all services.
+    NEVER returns secret tokens, API keys, or passwords.
+    """
+    if DEMO_MODE:
+        ts = datetime.datetime.now().strftime("%H:%M:%S")
+        return {
+            "overall": "ok",
+            "checked_at": ts,
+            "items": [
+                {"id": "google", "name": "Google Workspace OAuth", "scope": "Gmail, Drive, Docs, Sheets, Calendar", "status": "ok", "summary": "OK · Demo mode", "detail": "Token auto-refresh active", "checked_at": ts, "fix": ""},
+                {"id": "telegram", "name": "Telegram Bridge", "scope": "Bot polling & 2-way chat sync", "status": "ok", "summary": "OK · Connected", "detail": "Whitelisted chat active", "checked_at": ts, "fix": ""},
+                {"id": "whatsapp", "name": "WhatsApp Bridge (R/O)", "scope": "Read-only SQLite mount", "status": "ok", "summary": "OK · Mounted :ro", "detail": "Zero write access to store", "checked_at": ts, "fix": ""},
+                {"id": "voice_bridge", "name": "Voice Bridge (SIP Voice + Gemini Live)", "scope": "Live phone calls & web voice", "status": "ok", "summary": "OK · Demo mode", "detail": "SIP: sip.example.com (REGISTERED)", "checked_at": ts, "fix": ""},
+            ],
+        }
+    now = time.time()
+    if not force and _AUTH_HEALTH_CACHE["data"] and (now - _AUTH_HEALTH_CACHE["ts"] < 60):
+        return _AUTH_HEALTH_CACHE["data"]
+
+    items = []
+
+    # 1. Google Workspace OAuth (Gmail / Drive / Calendar)
+    google_cred = os.path.join(HOME, ".google_workspace_mcp", "credentials", f"{USER_EMAIL}.json")
+    if not USER_EMAIL or not os.path.isfile(google_cred):
+        items.append({
+            "id": "google",
+            "name": "Google Workspace OAuth",
+            "scope": "Gmail, Drive, Docs, Sheets, Calendar",
+            "status": "error",
+            "summary": "Credentials file missing",
+            "detail": f"Expected {google_cred}",
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "Run ./scripts/setup-auth.sh to authorize Google Workspace.",
+        })
+    else:
+        g_mtime = os.path.getmtime(google_cred)
+        g_data = load_json(google_cred, {})
+        has_rt = bool(g_data.get("refresh_token"))
+        cid = g_data.get("client_id") or ""
+        csec = g_data.get("client_secret") or ""
+        t_uri = g_data.get("token_uri") or "https://oauth2.googleapis.com/token"
+        if not has_rt:
+            items.append({
+                "id": "google",
+                "name": "Google Workspace OAuth",
+                "scope": "Gmail, Drive, Docs, Sheets, Calendar",
+                "status": "error",
+                "summary": "No refresh token stored",
+                "detail": f"File updated {_iso_age_label(g_mtime)}",
+                "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+                "fix": "Re-authorize Google Workspace with offline access.",
+            })
+        elif cid and csec:
+            try:
+                body = urllib.parse.urlencode({
+                    "client_id": cid,
+                    "client_secret": csec,
+                    "refresh_token": g_data["refresh_token"],
+                    "grant_type": "refresh_token",
+                }).encode("utf-8")
+                req = urllib.request.Request(t_uri, data=body, method="POST")
+                with urllib.request.urlopen(req, timeout=6) as resp:
+                    ok_tok = resp.status == 200
+                items.append({
+                    "id": "google",
+                    "name": "Google Workspace OAuth",
+                    "scope": "Gmail, Drive, Docs, Sheets, Calendar",
+                    "status": "ok" if ok_tok else "error",
+                    "summary": "OAuth refresh verified live (HTTP 200)" if ok_tok else f"Unexpected HTTP {resp.status}",
+                    "detail": f"Account: {USER_EMAIL} · File updated {_iso_age_label(g_mtime)}",
+                    "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+                    "fix": "" if ok_tok else "Re-run Google Workspace OAuth authorization.",
+                })
+            except urllib.error.HTTPError as exc:
+                err_code = f"HTTP {exc.code}"
+                try:
+                    ej = json.loads(exc.read().decode("utf-8", "ignore"))
+                    err_code = f"HTTP {exc.code} ({ej.get('error', '')})"
+                except Exception:
+                    pass
+                items.append({
+                    "id": "google",
+                    "name": "Google Workspace OAuth",
+                    "scope": "Gmail, Drive, Docs, Sheets, Calendar",
+                    "status": "error",
+                    "summary": f"Token refresh failed: {err_code}",
+                    "detail": f"Account: {USER_EMAIL} · File updated {_iso_age_label(g_mtime)}",
+                    "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+                    "fix": "OAuth token expired or revoked — re-run Google Workspace login.",
+                })
+            except Exception as exc:
+                items.append({
+                    "id": "google",
+                    "name": "Google Workspace OAuth",
+                    "scope": "Gmail, Drive, Docs, Sheets, Calendar",
+                    "status": "warn",
+                    "summary": f"Network probe failed ({type(exc).__name__})",
+                    "detail": f"Account: {USER_EMAIL} · Refresh token present",
+                    "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+                    "fix": "Check outbound internet / DNS from agy-dashboard.",
+                })
+        else:
+            items.append({
+                "id": "google",
+                "name": "Google Workspace OAuth",
+                "scope": "Gmail, Drive, Docs, Sheets, Calendar",
+                "status": "ok",
+                "summary": "Credentials & refresh token present",
+                "detail": f"Account: {USER_EMAIL} · File updated {_iso_age_label(g_mtime)}",
+                "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+                "fix": "",
+            })
+
+    # 2. Telegram Bot
+    tg_cfg = load_json(os.path.join(os.environ.get("TELEGRAM_CONFIG_DIR", os.path.join(HOME, ".config", "agy-telegram")), "config.json"), {})
+    tg_tok = tg_cfg.get("bot_token") or ""
+    tg_chat = tg_cfg.get("allowed_chat_id")
+    if not tg_tok or not tg_chat:
+        items.append({
+            "id": "telegram",
+            "name": "Telegram Bot Bridge",
+            "scope": "Bidirectional chat + push alerts",
+            "status": "error",
+            "summary": "Bot token or allowed_chat_id missing",
+            "detail": "Check state/telegram/config.json",
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "Configure bot_token and allowed_chat_id in state/telegram/config.json.",
+        })
+    else:
+        try:
+            with urllib.request.urlopen(f"https://api.telegram.org/bot{tg_tok}/getMe", timeout=5) as resp:
+                td = json.loads(resp.read().decode("utf-8"))
+            ok_tg = bool(td.get("ok"))
+            uname = (td.get("result") or {}).get("username", "unknown")
+            items.append({
+                "id": "telegram",
+                "name": "Telegram Bot Bridge",
+                "scope": "Bidirectional chat + push alerts",
+                "status": "ok" if ok_tg else "error",
+                "summary": f"@{uname} token valid (getMe OK)" if ok_tg else "Telegram rejected bot token",
+                "detail": f"Model: {tg_cfg.get('model') or os.environ.get('AGY_REALTIME_MODEL') or 'default'}",
+                "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+                "fix": "" if ok_tg else "Rotate/update bot_token in state/telegram/config.json.",
+            })
+        except Exception as exc:
+            items.append({
+                "id": "telegram",
+                "name": "Telegram Bot Bridge",
+                "scope": "Bidirectional chat + push alerts",
+                "status": "warn",
+                "summary": f"getMe probe failed ({type(exc).__name__})",
+                "detail": "Token configured locally",
+                "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+                "fix": "Check DNS / outbound connectivity to api.telegram.org.",
+            })
+
+    # 3. WhatsApp Bridge (Read-Only DB + session freshness)
+    if os.path.isfile(WA_DB_PATH):
+        wal_path = WA_DB_PATH + "-wal"
+        wa_mtime = max(
+            os.path.getmtime(WA_DB_PATH),
+            os.path.getmtime(wal_path) if os.path.isfile(wal_path) else 0,
+        )
+        age_s = now - wa_mtime
+        wa_counts = get_wa_counts()
+        wa_status = "ok" if age_s < 86400 else "warn"
+        items.append({
+            "id": "whatsapp",
+            "name": "WhatsApp Bridge",
+            "scope": "SQLite store (:ro) + whitelisted send",
+            "status": wa_status,
+            "summary": f"Active ({wa_counts.get('messages', 0):,} msgs, {wa_counts.get('chats', 0)} chats)" if wa_status == "ok" else "DB looks stale (>24h since last write)",
+            "detail": f"Last DB update: {_iso_age_label(wa_mtime)}",
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "" if wa_status == "ok" else "Check agy-whatsapp-bridge logs (QR session may be logged out).",
+        })
+    else:
+        items.append({
+            "id": "whatsapp",
+            "name": "WhatsApp Bridge",
+            "scope": "SQLite store (:ro) + whitelisted send",
+            "status": "error",
+            "summary": "messages.db not found",
+            "detail": WA_DB_PATH,
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "Start agy-whatsapp-bridge and scan the WhatsApp QR code.",
+        })
+
+    # 4. Antigravity CLI (agy)
+    agy_dir = os.path.join(HOME, ".gemini", "antigravity-cli")
+    agy_ok = os.path.isdir(agy_dir) and any(f for f in os.listdir(agy_dir) if f not in (".", ".."))
+    items.append({
+        "id": "agy_cli",
+        "name": "Antigravity CLI (agy)",
+        "scope": "Primary LLM runtime for cron, watcher & chat",
+        "status": "ok" if agy_ok else "error",
+        "summary": "Authenticated state present" if agy_ok else "Auth directory empty or missing",
+        "detail": f"Cron: {os.environ.get('AGY_CRON_MODEL', '-')} · Chat: {os.environ.get('AGY_REALTIME_MODEL', '-')}",
+        "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+        "fix": "" if agy_ok else "Run agy login inside the runtime container or host.",
+    })
+
+    # 5. Home Assistant MCP
+    ha_st = get_ha_status()
+    if ha_st == "off":
+        items.append({
+            "id": "home_assistant",
+            "name": "Home Assistant MCP",
+            "scope": "Smart home control & telemetry",
+            "status": "off",
+            "summary": "Not configured",
+            "detail": "HA_URL / HA_TOKEN unset",
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "Set HA_URL and HA_TOKEN in .env if desired.",
+        })
+    else:
+        items.append({
+            "id": "home_assistant",
+            "name": "Home Assistant MCP",
+            "scope": "Smart home control & telemetry",
+            "status": "ok" if ha_st is True else "error",
+            "summary": "Connected (HTTP 200 /api/)" if ha_st is True else "Unreachable or token rejected",
+            "detail": HA_URL,
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "" if ha_st is True else "Verify agy-homeassistant is up and HA_TOKEN is valid.",
+        })
+
+    # 6. Voice Bridge (SIP Voice + Gemini Live)
+    try:
+        with urllib.request.urlopen("http://agy-voice-bridge:8090/health", timeout=3) as resp:
+            vd = json.loads(resp.read().decode("utf-8"))
+        g_ok = bool(vd.get("gemini_configured"))
+        sip = vd.get("sip") or {}
+        sip_on = bool(sip.get("enabled"))
+        sip_reg = bool(sip.get("registered"))
+        sip_label = f"{sip.get('domain', 'sip.example.com')} ({'REGISTERED' if sip_reg else sip.get('last_register_status', 'offline')})" if sip_on else "disabled"
+        ok = g_ok and (not sip_on or sip_reg)
+        items.append({
+            "id": "voice_bridge",
+            "name": "Voice Bridge (SIP Voice + Gemini Live)",
+            "scope": "Live phone calls & web voice",
+            "status": "ok" if ok else "warn",
+            "summary": f"OK · {vd.get('model', '-')}" if ok else ("Gemini API key missing" if not g_ok else f"SIP: {sip_label}"),
+            "detail": f"SIP: {sip_label} · Allowed callers: {vd.get('allowed_callers_count', 0)}",
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "" if ok else "Check GEMINI_API_KEY and SIP_* settings in .env / agy-voice-bridge logs.",
+        })
+    except Exception:
+        items.append({
+            "id": "voice_bridge",
+            "name": "Voice Bridge (SIP Voice + Gemini Live)",
+            "scope": "Live phone calls & web voice",
+            "status": "warn",
+            "summary": "Health endpoint unreachable",
+            "detail": "http://agy-voice-bridge:8090/health",
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "Verify agy-voice-bridge container is running on agy-net.",
+        })
+
+    # 7. Event Watcher Heartbeat
+    w_dir = os.environ.get("WATCHER_CONFIG_DIR", os.path.join(HOME, ".config", "agy-watcher"))
+    hb_path = os.path.join(w_dir, "heartbeat")
+    if os.path.isfile(hb_path):
+        hb_age = now - os.path.getmtime(hb_path)
+        items.append({
+            "id": "event_watcher",
+            "name": "Event Watcher",
+            "scope": "Real-time WhatsApp / Gmail / HA / Frigate",
+            "status": "ok" if hb_age < 90 else "error",
+            "summary": "Heartbeat healthy" if hb_age < 90 else f"Heartbeat stale ({int(hb_age)}s ago)",
+            "detail": f"Last beat: {_iso_age_label(os.path.getmtime(hb_path))}",
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "" if hb_age < 90 else "Inspect agy-event-watcher logs and restart container.",
+        })
+    else:
+        items.append({
+            "id": "event_watcher",
+            "name": "Event Watcher",
+            "scope": "Real-time WhatsApp / Gmail / HA / Frigate",
+            "status": "error",
+            "summary": "Heartbeat file missing",
+            "detail": hb_path,
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "Start agy-event-watcher container.",
+        })
+
+    # 8. IBKR Read-Only MCP token file (NEVER reads/rotates secret value)
+    ibkr_tok_path = os.path.join(HOME, "agy-homelab", "state", "ibkr", "tokens.json")
+    if not os.path.isfile(ibkr_tok_path):
+        items.append({
+            "id": "ibkr",
+            "name": "IBKR Read-Only MCP",
+            "scope": "Portfolio & trades (39 read-only tools)",
+            "status": "off",
+            "summary": "Token file not mounted in dashboard",
+            "detail": "Single-owner token lives on host state/ibkr/tokens.json",
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "Normal if dashboard does not mount state/ibkr (isolated by design).",
+        })
+    else:
+        imtime = os.path.getmtime(ibkr_tok_path)
+        items.append({
+            "id": "ibkr",
+            "name": "IBKR Read-Only MCP",
+            "scope": "Portfolio & trades (39 read-only tools)",
+            "status": "ok",
+            "summary": "Token file present (read-only check)",
+            "detail": f"Last rotated: {_iso_age_label(imtime)}",
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "",
+        })
+
+    # 9. Knowledge Wiki Git Sync (real last commit timestamp, NOT .git/HEAD mtime)
+    git_head = os.path.join(WIKI_DIR, ".git", "HEAD")
+    if os.path.isfile(git_head):
+        last_ts = None
+        last_hash = ""
+        last_subj = ""
+        try:
+            proc = subprocess.run(
+                ["git", "-C", WIKI_DIR, "log", "-1", "--format=%ct|%h|%s"],
+                capture_output=True,
+                text=True,
+                timeout=3,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                parts = proc.stdout.strip().split("|", 2)
+                last_ts = float(parts[0])
+                last_hash = parts[1] if len(parts) > 1 else ""
+                last_subj = parts[2] if len(parts) > 2 else ""
+        except Exception:
+            last_ts = None
+        if last_ts is not None:
+            age_s = now - last_ts
+            g_status = "ok" if age_s < 86400 else "warn"
+            detail_txt = f"Last commit {last_hash} ({_iso_age_label(last_ts)})"
+            if last_subj:
+                detail_txt += f" · {last_subj[:60]}"
+            items.append({
+                "id": "wiki_git",
+                "name": "Knowledge Wiki Git Sync",
+                "scope": "Single source of truth backup",
+                "status": g_status,
+                "summary": "Git sync healthy" if g_status == "ok" else "No commit in >24h",
+                "detail": detail_txt,
+                "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+                "fix": "" if g_status == "ok" else "Check knowledge-wiki-sync timer/service logs.",
+            })
+        else:
+            gmtime = os.path.getmtime(git_head)
+            items.append({
+                "id": "wiki_git",
+                "name": "Knowledge Wiki Git Sync",
+                "scope": "Single source of truth backup",
+                "status": "warn",
+                "summary": "Git repo found (could not read git log)",
+                "detail": f"HEAD file mtime: {_iso_age_label(gmtime)}",
+                "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+                "fix": "Check git safe.directory or permissions on WIKI_DIR.",
+            })
+    else:
+        items.append({
+            "id": "wiki_git",
+            "name": "Knowledge Wiki Git Sync",
+            "scope": "Single source of truth backup",
+            "status": "warn",
+            "summary": "No .git directory in WIKI_DIR",
+            "detail": WIKI_DIR,
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "Initialize Git repo and enable scripts/wiki_git_sync.sh.",
+        })
+
+    ok_c = sum(1 for x in items if x["status"] == "ok")
+    warn_c = sum(1 for x in items if x["status"] == "warn")
+    err_c = sum(1 for x in items if x["status"] == "error")
+    overall = "error" if err_c > 0 else ("warn" if warn_c > 0 else "ok")
+    result = {
+        "ok": True,
+        "overall": overall,
+        "counts": {"ok": ok_c, "warn": warn_c, "error": err_c},
+        "checked_at": datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z"),
+        "items": items,
+    }
+    _AUTH_HEALTH_CACHE["ts"] = now
+    _AUTH_HEALTH_CACHE["data"] = result
+    return result
+
+
 def collect_status():
     # Auth & component checks (booleans only — NEVER return secret values)
     agy_dir = os.path.join(HOME, ".gemini", "antigravity-cli")
@@ -849,6 +1339,80 @@ def collect_status():
     urgent_md = read_tail(os.path.join(WIKI_DIR, "wiki", "syntheses", "urgent-action-items.md"), max_lines=45)
     recent_log = read_tail(os.path.join(WIKI_DIR, "log.md"), max_lines=40)
 
+    if DEMO_MODE:
+        demo_tokens = {
+            "ok": True,
+            "active_family": "gemini",
+            "can_run_backfill": True,
+            "reason": "Demo mode · local GPU routing enabled",
+            "gemini": {
+                "five_hour_used": 18,
+                "five_hour_remaining": 82,
+                "five_hour_reset": "",
+                "weekly_used": 27,
+                "weekly_remaining": 73,
+                "weekly_reset": "",
+            },
+            "claude_gpt": {
+                "five_hour_remaining": 91,
+                "weekly_remaining": 84,
+            },
+        }
+        return {
+            "timestamp": datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z"),
+            "timezone": os.environ.get("TZ", "UTC"),
+            "auth": {
+                "antigravity_cli": True,
+                "google_workspace": True,
+                "telegram_bridge": True,
+                "whatsapp_ro": True,
+                "brave_mcp": True,
+                "home_assistant": True,
+                "searxng": True,
+                "sip_voice": True,
+                "local_llm": True,
+                "cups_printer": True,
+                "ibkr_mcp": False,
+            },
+            "gmail": {
+                "compiled": gm_compiled or 428,
+                "ignored": gm_ignored or 196,
+                "pending": gm_pending or 14,
+                "backfill_slice": gm_slice if gm_slice else "2024-03",
+                "backfill_target": gm_target,
+                "months_done": gm_months_done or 110,
+                "months_total": gm_months_total or 144,
+                "months_left": gm_months_left if gm_slice else 34,
+                "backfill_pct": gm_backfill_pct or 76,
+                "incremental_after": gm.get("cursors", {}).get("incremental_after", "2026-12-26"),
+                "last_sync": gm.get("last_sync_at", "2026-12-26 09:00"),
+            },
+            "drive": {
+                "compiled": dm_compiled or 142,
+                "pending": dm_pending or 8,
+                "total": dm_total or 150,
+            },
+            "whatsapp": {
+                "compiled": wm_compiled or 64,
+                "pending": wm_pending or 3,
+                "ignored": wm_ignored or 18,
+                "db_chats": wa_db.get("chats", 0) or 112,
+                "db_messages": wa_db.get("messages", 0) or 18420,
+                "incremental_after": wm.get("cursors", {}).get("incremental_after", "2026-12-26"),
+            },
+            "graph": get_kb_index()["stats"],
+            "watcher": {
+                "alive": True,
+                "triggers_24h": 7,
+            },
+            "tokens": demo_tokens,
+            "batch_job": dict(_BATCH_STATE),
+            "urgent_md": urgent_md,
+            "recent_log": recent_log,
+            "brave_http_port": os.environ.get("BRAVE_HTTP_PORT", "3000"),
+            "brave_ui_port": os.environ.get("BRAVE_UI_PORT", "3001"),
+        }
+
     return {
         "timestamp": datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z"),
         "timezone": os.environ.get("TZ", "UTC"),
@@ -859,6 +1423,8 @@ def collect_status():
             "whatsapp_ro": wa_db_ok,
             "brave_mcp": brave_enabled,
             "home_assistant": get_ha_status(),
+            "searxng": get_searxng_status(),
+            **get_extra_services_status(),
         },
         "gmail": {
             "compiled": gm_compiled,
@@ -922,6 +1488,16 @@ def get_service_log(service_name, max_lines=120):
 
 
 def run_preflight():
+    if DEMO_MODE:
+        return {
+            "mode": "demo",
+            "gmail_pending": 14,
+            "drive_pending": 8,
+            "whatsapp_pending": 3,
+            "total_pending": 25,
+            "action": "run_local_backfill",
+            "summary": "25 items queued for zero-quota local GPU backfill (14 Gmail · 8 Drive · 3 WhatsApp)",
+        }
     script = os.path.join(HOMELAB_DIR, "scripts", "cron_preflight.py")
     if not os.path.isfile(script):
         return {"error": "cron_preflight.py not found"}
@@ -946,18 +1522,18 @@ HTML_PAGE = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0b0f17" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<title>AGY Assistant &amp; Dashboard</title>
+<title>PaperStreetAI — Dashboard</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="apple-touch-icon" href="/icon-192.png" />
 <link rel="manifest" href="/site.webmanifest" />
 <style>
   :root {
-    --bg: #0b0f17;
-    --card: #131a26;
-    --border: #222d40;
-    --text: #e6edf7;
-    --muted: #8b9bb4;
-    --accent: #4f9cff;
+    --bg: #140b11;
+    --card: rgba(29, 17, 25, 0.88);
+    --border: rgba(244, 114, 182, 0.18);
+    --text: #fdf2f8;
+    --muted: #b89aab;
+    --accent: #f472b6;
     --ok: #22c55e;
     --warn: #f59e0b;
     --err: #ef4444;
@@ -966,7 +1542,12 @@ HTML_PAGE = """<!DOCTYPE html>
   body {
     margin: 0; padding: 20px 24px;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-    background: var(--bg); color: var(--text);
+    background:
+      radial-gradient(760px circle at 10% -5%, rgba(244, 114, 182, 0.24), transparent 60%),
+      radial-gradient(640px circle at 92% 10%, rgba(251, 113, 133, 0.17), transparent 56%),
+      linear-gradient(160deg, #1b0e17 0%, #140b11 55%, #0f080d 100%);
+    background-attachment: fixed;
+    color: var(--text);
     line-height: 1.5;
   }
   .wrap { max-width: 1180px; margin: 0 auto; }
@@ -1167,7 +1748,7 @@ HTML_PAGE = """<!DOCTYPE html>
 <div class="wrap">
   <header>
     <div>
-      <h1>agy-homelab <span class="pill">Dashboard</span></h1>
+      <h1>PaperStreetAI <span class="pill">Dashboard</span></h1>
       <div class="meta" id="ts">Loading...</div>
     </div>
     <div class="actions">
@@ -1176,11 +1757,12 @@ HTML_PAGE = """<!DOCTYPE html>
   </header>
 
   <nav class="tabs">
-    <button class="tab-btn active" data-tab="overview" onclick="switchTab('overview')">🤖 Assistant</button>
+    <button class="tab-btn active" data-tab="overview" onclick="switchTab('overview')">🫧 Marla</button>
     <button class="tab-btn" data-tab="kb" onclick="switchTab('kb')">🧠 Knowledge Base</button>
     <button class="tab-btn" data-tab="browser" id="tab-browser-btn" onclick="switchTab('browser')" style="display:none">Brave Browser</button>
     <button class="tab-btn" data-tab="log" onclick="switchTab('log')">Activity Log</button>
     <button class="tab-btn" data-tab="batch" onclick="switchTab('batch')">📥 Imports &amp; Batch</button>
+    <button class="tab-btn" data-tab="auth" id="tab-auth-btn" onclick="switchTab('auth')">🔐 Auth <span id="tab-auth-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:5px;background:#64748b;vertical-align:middle;"></span></button>
   </nav>
 
   <!-- TAB 1: ASSISTANT (AGY Chat + Live Voice + Agent Services/MCPs + Urgent Items) -->
@@ -1190,8 +1772,8 @@ HTML_PAGE = """<!DOCTYPE html>
         <div class="card agy-chat-card" style="margin-bottom:0;">
           <div class="agy-chat-hdr">
             <div style="display:flex;align-items:center;gap:8px;">
-              <span style="font-size:1.1rem;">🤖</span>
-              <h2 style="margin:0;">AGY Assistant</h2>
+              <span style="font-size:1.1rem;">🫧</span>
+              <h2 style="margin:0;">Marla</h2>
               <span class="pill" style="font-size:.66rem;">Synced</span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
@@ -1206,7 +1788,7 @@ HTML_PAGE = """<!DOCTYPE html>
             <div style="color:var(--muted);font-size:.82rem;text-align:center;padding:24px 0;">Loading conversation…</div>
           </div>
           <div class="agy-chat-input">
-            <input id="agy-chat-in" type="text" placeholder="Message AGY…" autocomplete="off" oninput="updateAgyActionBtn()" onkeydown="if(event.key==='Enter')sendAgyWebChat()" />
+            <input id="agy-chat-in" type="text" placeholder="Parla con Marla…" autocomplete="off" oninput="updateAgyActionBtn()" onkeydown="if(event.key==='Enter')sendAgyWebChat()" />
             <button id="agy-chat-action" class="agy-circle-btn mic" onclick="onAgyActionClick()" title="Send / Voice">🎤</button>
           </div>
         </div>
@@ -1214,15 +1796,15 @@ HTML_PAGE = """<!DOCTYPE html>
         <!-- Live Voice + AI Agent Services & MCPs underneath the chat form -->
         <div class="card" style="margin-bottom:0;padding:12px 14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <span style="font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);">Agent Voice, Services &amp; MCPs</span>
-            <button id="voice-call-toggle-btn" onclick="toggleVoiceCall()" style="color:#34d399;border:1px solid #1f3a33;background:#0d1a18;border-radius:8px;padding:6px 12px;font-weight:600;">📞 Live Voice</button>
+            <span style="font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);">Marla Voice, Services &amp; MCPs</span>
+            <button id="voice-call-toggle-btn" onclick="toggleVoiceCall()" style="color:#34d399;border:1px solid #1f3a33;background:#0d1a18;border-radius:8px;padding:6px 12px;font-weight:600;">📞 Parla con Marla</button>
           </div>
 
           <div id="voice-call-bar" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:10px;border:1px solid #1f3a33;background:#0d1a18;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
               <div style="display:flex;align-items:center;gap:10px;">
                 <span id="voice-dot" style="width:10px;height:10px;border-radius:50%;background:#64748b;display:inline-block;"></span>
-                <strong style="font-size:.88rem;color:#e2e8f0;">AGY Live Voice (Gemini Live HD)</strong>
+                <strong style="font-size:.88rem;color:#e2e8f0;">Parla con Marla (Live Voice • Gemini Live HD)</strong>
                 <span id="voice-status" style="font-size:.8rem;color:#94a3b8;">Ready</span>
               </div>
               <div style="display:flex;gap:8px;">
@@ -1270,16 +1852,6 @@ HTML_PAGE = """<!DOCTYPE html>
             <div class="bar"><div id="tk-bar-wk" style="width:0%"></div></div>
             <div class="sub" id="tk-meta"></div>
           </div>
-          <div class="card" style="margin-bottom:0">
-            <div class="panel-hdr" style="margin-bottom:6px;">
-              <h2>Knowledge Graph</h2>
-              <button onclick="switchTab('kb')" style="padding:3px 9px;font-size:.72rem;">Open KB →</button>
-            </div>
-            <div class="big" id="gr-woven">-</div>
-            <div class="sub" id="gr-sub">Entities: - • Concepts: - • Syntheses: -</div>
-            <div class="bar"><div id="gr-bar" style="width:0%"></div></div>
-            <div class="sub" id="gr-meta"></div>
-          </div>
         </div>
       </div>
     </div>
@@ -1287,6 +1859,16 @@ HTML_PAGE = """<!DOCTYPE html>
 
   <!-- TAB KB: OBSIDIAN-STYLE KNOWLEDGE BASE + RAG SEARCH + GRAPH VIEW -->
   <section id="pane-kb" class="tab-pane">
+    <div class="card" style="margin-bottom:12px;">
+      <div class="panel-hdr" style="margin-bottom:6px;">
+        <h2>Knowledge Graph</h2>
+        <button onclick="loadStatus();loadKB(false);" style="padding:3px 9px;font-size:.72rem;">Refresh</button>
+      </div>
+      <div class="big" id="gr-woven">-</div>
+      <div class="sub" id="gr-sub">Entities: - • Concepts: - • Syntheses: -</div>
+      <div class="bar"><div id="gr-bar" style="width:0%"></div></div>
+      <div class="sub" id="gr-meta"></div>
+    </div>
     <div class="kb-shell">
       <aside class="kb-side">
         <div style="display:flex;gap:6px;">
@@ -1295,10 +1877,10 @@ HTML_PAGE = """<!DOCTYPE html>
         </div>
         <div class="kb-filters" id="kb-filters">
           <button class="kb-pill active" data-cat="all" onclick="setKBCategory('all')">All</button>
-          <button class="kb-pill" data-cat="entities" onclick="setKBCategory('entities')">Entities</button>
-          <button class="kb-pill" data-cat="concepts" onclick="setKBCategory('concepts')">Concepts</button>
-          <button class="kb-pill" data-cat="syntheses" onclick="setKBCategory('syntheses')">Syntheses</button>
-          <button class="kb-pill" data-cat="sources" onclick="setKBCategory('sources')">Sources</button>
+          <button class="kb-pill" data-cat="entities" onclick="setKBCategory('entities')"><i class="kb-dot entities" style="display:inline-block;margin-right:5px;vertical-align:middle;"></i>Entities</button>
+          <button class="kb-pill" data-cat="concepts" onclick="setKBCategory('concepts')"><i class="kb-dot concepts" style="display:inline-block;margin-right:5px;vertical-align:middle;"></i>Concepts</button>
+          <button class="kb-pill" data-cat="syntheses" onclick="setKBCategory('syntheses')"><i class="kb-dot syntheses" style="display:inline-block;margin-right:5px;vertical-align:middle;"></i>Syntheses</button>
+          <button class="kb-pill" data-cat="sources" onclick="setKBCategory('sources')"><i class="kb-dot sources" style="display:inline-block;margin-right:5px;vertical-align:middle;"></i>Sources</button>
         </div>
         <div id="kb-search-banner" style="display:none;font-size:.73rem;color:var(--accent);display:none;justify-content:space-between;align-items:center;">
           <span id="kb-search-info"></span>
@@ -1330,16 +1912,9 @@ HTML_PAGE = """<!DOCTYPE html>
         </div>
         <div id="kb-graph-view" style="display:none;flex-direction:column;flex:1;">
           <div class="kb-graph-ctrl">
-            <label><input type="checkbox" id="kb-g-sources" onchange="initKBGraph()" /> Show sources (top connected)</label>
             <label><input type="checkbox" id="kb-g-isolated" onchange="initKBGraph()" /> Show isolated</label>
             <button onclick="resetKBGraphView()" style="padding:3px 8px;font-size:.72rem;">Reset Zoom</button>
-            <span style="font-size:.72rem;">Drag nodes • Scroll zoom • Click node to open</span>
-            <div class="kb-legend">
-              <span><i class="kb-dot entities"></i>Entities</span>
-              <span><i class="kb-dot concepts"></i>Concepts</span>
-              <span><i class="kb-dot syntheses"></i>Syntheses</span>
-              <span><i class="kb-dot sources"></i>Sources</span>
-            </div>
+            <span style="font-size:.72rem;margin-left:auto;">Drag nodes • Scroll zoom • Click node to open</span>
           </div>
           <div class="kb-graph-wrap">
             <canvas id="kb-canvas"></canvas>
@@ -1429,6 +2004,63 @@ HTML_PAGE = """<!DOCTYPE html>
         <div class="sub" id="wa-meta"></div>
       </div>
     </div>
+    <div class="card" id="llm-routing-card">
+      <div class="panel-hdr">
+        <h2 style="margin:0;">🧠 LLM Routing &amp; Local GPU LLM</h2>
+        <div class="actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span id="vecna-status-badge" class="badge"><span class="dot off"></span>Checking…</span>
+          <button onclick="wakeVecnaNow()" id="vecna-wake-btn" style="padding:5px 10px;font-size:.76rem;">⚡ Wake GPU (WoL)</button>
+          <button onclick="loadLLMRouting()" style="padding:5px 10px;font-size:.76rem;">Refresh</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:8px;">
+        <label style="font-size:.78rem;color:var(--muted);display:flex;flex-direction:column;gap:4px;">
+          Agents (Chat / Telegram / Voice)
+          <select id="llm-agents-mode" style="background:#0d1117;color:var(--text);border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:.82rem;">
+            <option value="cloud">☁️ Cloud (gemini-helium-medium)</option>
+            <option value="cloud_first">🔁 Cloud → Local fallback</option>
+            <option value="auto">🔄 Local → Cloud fallback</option>
+            <option value="local">⚡ Local (GPU only)</option>
+          </select>
+        </label>
+        <label style="font-size:.78rem;color:var(--muted);display:flex;flex-direction:column;gap:4px;">
+          Backfill &amp; Graph Weaver
+          <select id="llm-backfill-mode" style="background:#0d1117;color:var(--text);border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:.82rem;">
+            <option value="cloud">☁️ Cloud (gemini-helium-medium)</option>
+            <option value="cloud_first">🔁 Cloud → Local fallback</option>
+            <option value="auto">🔄 Local → Cloud fallback</option>
+            <option value="local">⚡ Local (GPU only)</option>
+          </select>
+        </label>
+        <label style="font-size:.78rem;color:var(--muted);display:flex;flex-direction:column;gap:4px;">
+          Local Model (GPU)
+          <select id="llm-local-model" style="background:#0d1117;color:var(--text);border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:.82rem;">
+            <option value="inkling-2-mini-gsq-rco-iq3_s">Inkling 2 Mini (IQ3_S · VRAM fast)</option>
+            <option value="qwen4-35b-a3b-ud-iq3_xxs">Qwen4 35B-A3B (UD-IQ3_XXS)</option>
+          </select>
+        </label>
+        <label style="font-size:.78rem;color:var(--muted);display:flex;flex-direction:column;gap:4px;">
+          Auto-suspend GPU (idle)
+          <select id="llm-suspend-min" style="background:#0d1117;color:var(--text);border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:.82rem;">
+            <option value="0">Off (never auto-suspend)</option>
+            <option value="15">15 min</option>
+            <option value="25">25 min</option>
+            <option value="45">45 min</option>
+            <option value="60">60 min</option>
+          </select>
+        </label>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px;">
+        <label style="font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="llm-wol-enabled" />
+          Enable Wake-on-LAN fallback if Local GPU is asleep (MAC <code style="color:var(--accent);">aa:bb:cc:dd:ee:ff</code>)
+        </label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span id="llm-save-msg" style="font-size:.76rem;color:var(--muted);"></span>
+          <button onclick="saveLLMRouting()" id="llm-save-btn" style="border-color:var(--accent);color:var(--accent);font-weight:600;">Save Routing</button>
+        </div>
+      </div>
+    </div>
     <div class="card">
       <div class="panel-hdr">
         <h2>Custom Import (Full Topic / Contact / Folder / Sender)</h2>
@@ -1454,7 +2086,10 @@ HTML_PAGE = """<!DOCTYPE html>
             <option value="2" selected>2</option>
             <option value="3">3</option>
             <option value="5">5</option>
-            <option value="8">8 (cap 50%)</option>
+            <option value="8">8 (cloud 50% cap)</option>
+            <option value="20">20 (local GPU)</option>
+            <option value="50">50 (local GPU)</option>
+            <option value="100">100 (local GPU)</option>
           </select>
           <button onclick="loadPreflight(false)">Refresh Preflight</button>
           <button onclick="triggerWeaveGraph()" id="weave-btn">🕸️ Weave Graph</button>
@@ -1470,6 +2105,25 @@ HTML_PAGE = """<!DOCTYPE html>
       </details>
       <div style="font-size:.75rem;color:var(--muted);margin-bottom:4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Live Import Output</div>
       <pre id="batch-pre" style="max-height:340px;">No manual batch triggered in this session yet.</pre>
+    </div>
+  </section>
+
+  <!-- TAB 6: AUTHENTICATION & SERVICE HEALTH -->
+  <section id="pane-auth" class="tab-pane">
+    <div class="card">
+      <div class="panel-hdr">
+        <div>
+          <h2>🔐 Authentication &amp; Service Health</h2>
+          <div id="auth-overall-sub" style="font-size:.78rem;color:var(--muted);margin-top:2px;">Live token &amp; credential checks (no secrets are ever displayed).</div>
+        </div>
+        <div class="actions" style="display:flex;gap:8px;align-items:center;">
+          <span id="auth-overall-badge" class="badge"><span class="dot off"></span>Checking…</span>
+          <button onclick="loadAuthHealth(true)" id="auth-refresh-btn">🔄 Re-check Now</button>
+        </div>
+      </div>
+      <div id="auth-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px;margin-top:8px;">
+        <div style="color:var(--muted);font-size:.82rem;">Running live authentication checks…</div>
+      </div>
     </div>
   </section>
 </div>
@@ -1497,9 +2151,135 @@ function switchTab(name) {
   }
   if (name === 'batch') {
     loadPreflight(false);
+    loadLLMRouting();
   }
   if (name === 'kb') {
     loadKB(false);
+  }
+  if (name === 'auth') {
+    loadAuthHealth(false);
+  }
+}
+
+async function loadLLMRouting() {
+  try {
+    const r = await fetch('/api/llm-routing');
+    const d = await r.json();
+    const cfg = d.config || {};
+    window._llmRoutingCfg = cfg;
+    const st = d.vecna || {};
+    const am = document.getElementById('llm-agents-mode');
+    const bm = document.getElementById('llm-backfill-mode');
+    const lm = document.getElementById('llm-local-model');
+    const sm = document.getElementById('llm-suspend-min');
+    const wol = document.getElementById('llm-wol-enabled');
+    if (am) am.value = cfg.agents_mode || 'cloud';
+    if (bm) bm.value = cfg.backfill_mode || 'auto';
+    if (lm) lm.value = cfg.local_model || 'inkling-2-mini-gsq-rco-iq3_s';
+    if (sm) sm.value = String(cfg.auto_suspend_minutes ?? 25);
+    if (wol) wol.checked = cfg.wol_enabled !== false;
+    const badge = document.getElementById('vecna-status-badge');
+    if (badge) {
+      if (st.online) {
+        const m = (st.models || [])[0] || 'ready';
+        badge.innerHTML = `<span class="dot ok"></span>ONLINE · ${m}`;
+      } else {
+        badge.innerHTML = `<span class="dot off"></span>SLEEP / OFFLINE`;
+      }
+    }
+  } catch (e) {}
+}
+
+async function saveLLMRouting() {
+  const msg = document.getElementById('llm-save-msg');
+  const btn = document.getElementById('llm-save-btn');
+  if (btn) btn.disabled = true;
+  if (msg) msg.textContent = 'Saving…';
+  try {
+    const payload = {
+      agents_mode: document.getElementById('llm-agents-mode')?.value || 'cloud',
+      backfill_mode: document.getElementById('llm-backfill-mode')?.value || 'auto',
+      local_model: document.getElementById('llm-local-model')?.value || 'inkling-2-mini-gsq-rco-iq3_s',
+      auto_suspend_minutes: parseInt(document.getElementById('llm-suspend-min')?.value || '25', 10),
+      wol_enabled: !!document.getElementById('llm-wol-enabled')?.checked,
+    };
+    const r = await fetch('/api/llm-routing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    if (d.ok) {
+      if (msg) msg.textContent = 'Saved ✓';
+      setTimeout(() => { if (msg) msg.textContent = ''; }, 2500);
+      loadLLMRouting();
+    } else if (msg) {
+      msg.textContent = 'Error: ' + (d.error || 'save failed');
+    }
+  } catch (e) {
+    if (msg) msg.textContent = 'Network error';
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function wakeVecnaNow() {
+  const btn = document.getElementById('vecna-wake-btn');
+  const badge = document.getElementById('vecna-status-badge');
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending WoL…'; }
+  if (badge) badge.innerHTML = `<span class="dot warn"></span>Waking…`;
+  try {
+    await fetch('/api/vecna-wake', { method: 'POST' });
+    setTimeout(() => { loadLLMRouting(); }, 5000);
+  } catch (e) {}
+  finally {
+    if (btn) { btn.disabled = false; btn.textContent = '⚡ Wake GPU (WoL)'; }
+  }
+}
+
+async function loadAuthHealth(force = false) {
+  const btn = document.getElementById('auth-refresh-btn');
+  if (btn && force) { btn.disabled = true; btn.textContent = 'Checking…'; }
+  try {
+    const r = await fetch(force ? '/api/auth-health?refresh=1' : '/api/auth-health');
+    const d = await r.json();
+    const overall = d.overall || 'off';
+    const dotCol = overall === 'ok' ? '#22c55e' : (overall === 'warn' ? '#f59e0b' : '#ef4444');
+    const tabDot = document.getElementById('tab-auth-dot');
+    if (tabDot) tabDot.style.background = dotCol;
+    const ob = document.getElementById('auth-overall-badge');
+    if (ob) {
+      const c = d.counts || {};
+      const cls = overall === 'ok' ? 'ok' : (overall === 'warn' ? 'warn' : 'miss');
+      ob.innerHTML = `<span class="dot ${cls}"></span>${c.ok || 0} OK · ${c.warn || 0} Warn · ${c.error || 0} Error`;
+    }
+    const sub = document.getElementById('auth-overall-sub');
+    if (sub) sub.textContent = `Last checked: ${d.checked_at || '-'} · Live token & credential probes (secrets are never displayed).`;
+    const box = document.getElementById('auth-cards');
+    if (box) {
+      box.innerHTML = (d.items || []).map(it => {
+        const s = it.status || 'off';
+        const border = s === 'ok' ? '#14532d' : (s === 'warn' ? '#78350f' : (s === 'error' ? '#7f1d1d' : 'var(--border)'));
+        const badgeCls = s === 'ok' ? 'ok' : (s === 'warn' ? 'warn' : (s === 'error' ? 'miss' : 'off'));
+        const label = s.toUpperCase();
+        const fixHtml = it.fix ? `<div style="margin-top:6px;font-size:.73rem;color:#fcd34d;">💡 ${escHtml(it.fix)}</div>` : '';
+        return `<div style="background:#0f172a;border:1px solid ${border};border-radius:10px;padding:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <b style="font-size:.88rem;">${escHtml(it.name)}</b>
+            <span class="badge" style="font-size:.68rem;padding:2px 7px;"><span class="dot ${badgeCls}"></span>${label}</span>
+          </div>
+          <div style="font-size:.72rem;color:var(--muted);margin-bottom:6px;">${escHtml(it.scope || '')}</div>
+          <div style="font-size:.8rem;color:var(--text);">${escHtml(it.summary || '')}</div>
+          <div style="font-size:.72rem;color:var(--muted);margin-top:3px;">${escHtml(it.detail || '')}</div>
+          ${fixHtml}
+        </div>`;
+      }).join('');
+    }
+  } catch (e) {
+    const box = document.getElementById('auth-cards');
+    if (box) box.innerHTML = `<div style="color:#f87171;font-size:.82rem;">Failed to load auth health: ${escHtml(e.message)}</div>`;
+  } finally {
+    if (btn && force) { btn.disabled = false; btn.textContent = '🔄 Re-check Now'; }
   }
 }
 
@@ -1516,6 +2296,9 @@ async function loadStatus() {
       badge('WhatsApp Bridge', a.whatsapp_ro, 'whatsapp-bridge'),
       badge('Cron', true, 'agy-cron'),
       badge(`Watcher (24h: ${d.watcher.triggers_24h})`, d.watcher.alive ? true : 'off', 'event-watcher'),
+      badge('SIP Voice', a.sip_voice),
+      badge('Local GPU LLM', a.local_llm),
+      badge('CUPS Printer', a.cups_printer),
     ].join('');
   document.getElementById('mcp-badges').innerHTML =
     '<span class="group-label">MCPs</span>' + [
@@ -1523,6 +2306,8 @@ async function loadStatus() {
       badge('WhatsApp R/O', a.whatsapp_ro),
       badge('Brave DevTools', a.brave_mcp ? true : 'off'),
       badge('Home Assistant', a.home_assistant),
+      badge('Web Search (SearXNG)', a.searxng),
+      badge('IBKR MCP', a.ibkr_mcp),
     ].join('');
   if (window._ledLogSvc) refreshLedLog();
 
@@ -1567,7 +2352,11 @@ async function loadStatus() {
   const cl = tk.claude_gpt || {};
   const clNote = (cl.weekly_remaining !== null && cl.weekly_remaining !== undefined)
     ? ` | Claude/GPT: 5h ${cl.five_hour_remaining}% / wk ${cl.weekly_remaining}%` : '';
-  document.getElementById('tk-meta').textContent = `${tk.can_run_backfill ? '🟢 Backfill ON' : '⏸️ Backfill PAUSED'}: ${tk.reason || ''}${clNote}`;
+  const bfMode = (window._llmRoutingCfg || {}).backfill_mode || 'cloud';
+  const localNote = bfMode === 'local'
+    ? '🟢 Local (GPU · no cloud quota) | '
+    : (bfMode === 'auto' ? '🔄 Auto (Local → Cloud) | ' : '');
+  document.getElementById('tk-meta').textContent = `${localNote}${bfMode === 'local' ? '☁️ Cloud' : (tk.can_run_backfill ? '🟢 Backfill ON' : '⏸️ Backfill PAUSED')}: ${tk.reason || ''}${clNote}`;
 
   // Gmail (realistic timeline progress: current slice -> 2015-01)
   const gmPct = d.gmail.backfill_pct ?? 0;
@@ -1983,6 +2772,7 @@ function setKBCategory(cat) {
   } else {
     renderKBList();
   }
+  if (KB.mode === 'graph') initKBGraph();
 }
 
 function onKBFilterInput() {
@@ -2393,7 +3183,7 @@ function initKBGraph() {
   canvas.width = W;
   canvas.height = H;
 
-  const showSources = document.getElementById('kb-g-sources')?.checked ?? false;
+  const activeCat = KB.cat || 'all';
   const showIsolated = document.getElementById('kb-g-isolated')?.checked ?? false;
 
   const degMap = {};
@@ -2413,8 +3203,9 @@ function initKBGraph() {
 
   const candidates = KB.notes.filter(n => {
     if (n.category === 'root') return false;
-    if (hitSet.has(n.path) || hitNeighbors.has(n.path)) return true;
-    if (!showSources && n.category === 'sources') return false;
+    if (hitSet.has(n.path)) return true;
+    if (activeCat !== 'all' && n.category !== activeCat) return false;
+    if (hitSet.size > 0 && hitNeighbors.has(n.path)) return true;
     const deg = degMap[n.path] || 0;
     if (!showIsolated && deg === 0) return false;
     return true;
@@ -2644,8 +3435,13 @@ function initKBGraph() {
   st.raf = requestAnimationFrame(step);
 }
 
+const qsParams = new URLSearchParams(window.location.search);
+const qsTab = qsParams.get('tab');
+const qsNote = qsParams.get('note');
 const hashTab = (window.location.hash || '').replace(/^#/, '');
-const savedTab = (hashTab && document.getElementById(`pane-${hashTab}`)) ? hashTab : localStorage.getItem('agy_active_tab');
+const savedTab = (qsTab && document.getElementById(`pane-${qsTab}`))
+  ? qsTab
+  : ((hashTab && document.getElementById(`pane-${hashTab}`)) ? hashTab : localStorage.getItem('agy_active_tab'));
 if (savedTab && document.getElementById(`pane-${savedTab}`)) {
   switchTab(savedTab);
 }
@@ -2660,9 +3456,18 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
+loadLLMRouting();
 loadStatus();
 loadAgyChatHistory();
+loadAuthHealth(false);
+const qsMode = qsParams.get('mode');
+if (qsMode === 'graph') {
+  loadKB(false).then(() => setTimeout(() => setKBMode('graph'), 350)).catch(() => {});
+} else if (qsNote) {
+  loadKB(false).then(() => openKBNote(qsNote, false, false)).catch(() => {});
+}
 setInterval(loadStatus, 30000);
+setInterval(() => loadAuthHealth(false), 60000);
 setInterval(() => { if (!AGY_CHAT.busy && !AGY_CHAT.rec) loadAgyChatHistory(true); }, 10000);
 
 function setAgyChatStatus(txt) {
@@ -2692,7 +3497,7 @@ function renderAgyChat() {
   const box = document.getElementById('agy-chat-msgs');
   if (!box) return;
   if (!AGY_CHAT.msgs.length) {
-    box.innerHTML = '<div style="color:var(--muted);font-size:.82rem;text-align:center;padding:24px 0;">Type a message or tap the microphone to chat with AGY.</div>';
+    box.innerHTML = '<div style="color:var(--muted);font-size:.82rem;text-align:center;padding:24px 0;">Type a message or tap the microphone to chat with PaperStreetAI.</div>';
     return;
   }
   box.innerHTML = AGY_CHAT.msgs.map(m => {
@@ -2751,7 +3556,7 @@ async function sendAgyWebChat() {
   const wantTts = Boolean(document.getElementById('agy-chat-tts')?.checked);
   AGY_CHAT.msgs.push({ id: Date.now(), role: 'user', text });
   renderAgyChat();
-  setAgyChatStatus('AGY is thinking…');
+  setAgyChatStatus('PaperStreetAI is thinking…');
   try {
     const r = await fetch('/api/web/chat', {
       method: 'POST',
@@ -2805,7 +3610,7 @@ async function toggleAgyWebVoice() {
         updateAgyActionBtn();
         if (blob.size < 512) { setAgyChatStatus('Recording too short'); return; }
         AGY_CHAT.busy = true;
-        setAgyChatStatus('Sending voice note to AGY…');
+        setAgyChatStatus('Sending voice note to PaperStreetAI…');
         const wantTts = Boolean(document.getElementById('agy-chat-tts')?.checked);
         const ext = (mr.mimeType || '').includes('mp4') ? 'm4a' : ((mr.mimeType || '').includes('ogg') ? 'ogg' : 'webm');
         try {
@@ -2914,7 +3719,7 @@ async function toggleVoiceCall() {
         else if (msg.type === 'interrupted') { _vClearPlayback(); }
         else if (msg.type === 'tool') { _vLog(`Tool: ${msg.name}(${JSON.stringify(msg.args || {})})`); }
         else if (msg.type === 'hangup') {
-          _vLog('AGY ha chiuso la chiamata (' + (msg.reason || 'fine') + ')');
+          _vLog('Marla closed the call (' + (msg.reason || 'done') + ')');
           const waitMs = _vOutCtx ? Math.max(0, (_vNextPlay - _vOutCtx.currentTime) * 1000) + 300 : 300;
           setTimeout(() => stopVoiceCall(), Math.min(waitMs, 5000));
         }
@@ -2958,7 +3763,7 @@ function stopVoiceCall(keepBar) {
   _vMuted = false;
   const btn = document.getElementById('voice-call-toggle-btn');
   const muteBtn = document.getElementById('voice-mute-btn');
-  if (btn) btn.textContent = '📞 Live Voice';
+  if (btn) btn.textContent = '📞 Parla con Marla';
   if (muteBtn) { muteBtn.style.display = 'none'; muteBtn.textContent = '🎙️ Mute'; }
   _vSetStatus('Chiamata terminata', '#64748b');
   if (!keepBar) { const bar = document.getElementById('voice-call-bar'); if (bar) bar.style.display = 'none'; }
@@ -2982,7 +3787,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body_bytes)
 
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
+        parsed_path = urllib.parse.urlparse(self.path).path
+        if parsed_path in ("/", "/index.html"):
             self._send(200, "text/html; charset=utf-8", HTML_PAGE.encode("utf-8"))
         elif self.path == "/api/status":
             body = json.dumps(collect_status(), ensure_ascii=False).encode("utf-8")
@@ -3102,6 +3908,38 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 msgs = _load_mobile_chat().get("messages", [])[-limit:]
             body = json.dumps({"ok": True, "messages": msgs}, ensure_ascii=False).encode("utf-8")
             self._send(200, "application/json; charset=utf-8", body)
+        elif self.path.startswith("/api/auth-health"):
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            force = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            body = json.dumps(collect_auth_health(force=force), ensure_ascii=False).encode("utf-8")
+            self._send(200, "application/json; charset=utf-8", body)
+        elif self.path.startswith("/api/llm-routing"):
+            if DEMO_MODE:
+                body = json.dumps({
+                    "ok": True,
+                    "config": {
+                        "agents_mode": "auto",
+                        "backfill_mode": "local",
+                        "local_model": "inkling-2-mini-gsq-rco-iq3_s",
+                        "wol_enabled": True,
+                        "auto_suspend_minutes": 25,
+                        "vecna_host": "10.0.0.42",
+                        "vecna_port": 8080,
+                        "vecna_mac": "aa:bb:cc:dd:ee:ff",
+                    },
+                    "vecna": {"online": True, "models": ["inkling-2-mini-128k"]},
+                }, ensure_ascii=False).encode("utf-8")
+                self._send(200, "application/json; charset=utf-8", body)
+                return
+            try:
+                sys.path.insert(0, os.path.join(HOMELAB_DIR, "scripts"))
+                import vecna_ctl
+                cfg = vecna_ctl.load_routing()
+                st = vecna_ctl.check_online(str(cfg.get("vecna_host")), int(cfg.get("vecna_port")), timeout=1.5)
+                body = json.dumps({"ok": True, "config": cfg, "vecna": st}, ensure_ascii=False).encode("utf-8")
+                self._send(200, "application/json; charset=utf-8", body)
+            except Exception as exc:
+                self._send(200, "application/json; charset=utf-8", json.dumps({"ok": False, "config": {}, "vecna": {"online": False}, "error": str(exc)}).encode("utf-8"))
         elif self.path.startswith("/api/mobile/events"):
             if not _check_mobile_auth(self.headers):
                 self._send(401, "application/json; charset=utf-8", b'{"ok":false,"error":"Unauthorized"}')
@@ -3134,8 +3972,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._send(200, "audio/ogg", f.read())
         elif self.path == "/site.webmanifest":
             manifest = {
-                "name": "AGY Assistant & Dashboard",
-                "short_name": "AGY Assistant",
+                "name": "PaperStreetAI — Dashboard",
+                "short_name": "PaperStreetAI",
                 "start_url": "/",
                 "scope": "/",
                 "display": "standalone",
@@ -3272,6 +4110,36 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._send(200, "application/json; charset=utf-8", json.dumps(res, ensure_ascii=False).encode("utf-8"))
             except Exception as exc:
                 self._send(500, "application/json; charset=utf-8", json.dumps({"ok": False, "error": str(exc)}).encode("utf-8"))
+        elif self.path.startswith("/api/llm-routing"):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(min(length, 16384)).decode("utf-8") if length > 0 else "{}"
+                data = json.loads(raw) if raw.strip() else {}
+            except Exception:
+                self._send(400, "application/json; charset=utf-8", b'{"ok":false,"error":"Invalid JSON"}')
+                return
+            if DEMO_MODE:
+                self._send(200, "application/json; charset=utf-8", json.dumps({"ok": True, "config": data}).encode("utf-8"))
+                return
+            try:
+                sys.path.insert(0, os.path.join(HOMELAB_DIR, "scripts"))
+                import vecna_ctl
+                cfg = vecna_ctl.save_routing(data)
+                self._send(200, "application/json; charset=utf-8", json.dumps({"ok": True, "config": cfg}).encode("utf-8"))
+            except Exception as exc:
+                self._send(503, "application/json; charset=utf-8", json.dumps({"ok": False, "error": str(exc)}).encode("utf-8"))
+        elif self.path.startswith("/api/vecna-wake"):
+            if DEMO_MODE:
+                self._send(200, "application/json; charset=utf-8", json.dumps({"ok": True, "mac": "aa:bb:cc:dd:ee:ff"}).encode("utf-8"))
+                return
+            try:
+                sys.path.insert(0, os.path.join(HOMELAB_DIR, "scripts"))
+                import vecna_ctl
+                cfg = vecna_ctl.load_routing()
+                sent = vecna_ctl.send_wol(str(cfg.get("vecna_mac") or vecna_ctl.DEFAULT_MAC))
+                self._send(200, "application/json; charset=utf-8", json.dumps({"ok": sent, "mac": cfg.get("vecna_mac")}).encode("utf-8"))
+            except Exception as exc:
+                self._send(503, "application/json; charset=utf-8", json.dumps({"ok": False, "error": str(exc)}).encode("utf-8"))
         elif self.path.startswith("/api/mobile/voice") or self.path.startswith("/api/web/voice"):
             if self.path.startswith("/api/mobile/") and not _check_mobile_auth(self.headers):
                 self._send(401, "application/json; charset=utf-8", b'{"ok":false,"error":"Unauthorized"}')
