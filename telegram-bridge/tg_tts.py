@@ -57,12 +57,7 @@ def synthesize_gemini_tts_ogg(text: str, api_key: str) -> str:
         "contents": [
             {
                 "parts": [
-                    {
-                        "text": (
-                            "Leggi in italiano naturale, chiaro e colloquiale (senza aggiungere altro):\n"
-                            f"{spoken}"
-                        )
-                    }
+                    {"text": spoken}
                 ]
             }
         ],
@@ -171,3 +166,71 @@ def send_telegram_voice(token: str, chat_id: int, ogg_path: str) -> dict:
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def transcribe_audio_gemini(audio_path: str, api_key: str | None = None) -> str:
+    """Transcribe a voice note using Gemini REST API (returns '' on failure)."""
+    key = (api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")).strip()
+    if not key or not audio_path or not os.path.isfile(audio_path):
+        return ""
+    ext = os.path.splitext(audio_path)[1].lower().lstrip(".")
+    mime_map = {
+        "wav": "audio/wav",
+        "m4a": "audio/mp4",
+        "ogg": "audio/ogg",
+        "oga": "audio/ogg",
+        "mp3": "audio/mpeg",
+        "webm": "audio/webm",
+    }
+    mime = mime_map.get(ext, "audio/ogg")
+    primary = os.environ.get("GEMINI_STT_MODEL", "gemini-3.5-transcribe").strip() or "gemini-3.5-transcribe"
+    candidates = [primary, "gemini-3.5-flash-lite"]
+    seen = set()
+    models_to_try = []
+    for m in candidates:
+        mp = m if m.startswith("models/") else f"models/{m}"
+        if mp not in seen:
+            seen.add(mp)
+            models_to_try.append(mp)
+    try:
+        with open(audio_path, "rb") as f:
+            raw_bytes = f.read()
+        if len(raw_bytes) < 256:
+            return ""
+        b64 = base64.b64encode(raw_bytes).decode("ascii")
+        payload = json.dumps({
+            "contents": [{
+                "parts": [
+                    {
+                        "text": (
+                            "Transcribe this voice message verbatim in its original language. "
+                            "Return ONLY the transcript text, nothing else."
+                        )
+                    },
+                    {"inline_data": {"mime_type": mime, "data": b64}},
+                ]
+            }]
+        }).encode("utf-8")
+        for model_path in models_to_try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/{model_path}:generateContent?key={key}"
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                cands = data.get("candidates") or []
+                if not cands:
+                    return ""
+                parts = ((cands[0].get("content") or {}).get("parts")) or []
+                return " ".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
+            except Exception as exc:
+                print(f"[tg_tts] voice STT error ({model_path}): {type(exc).__name__}", flush=True)
+                continue
+        return ""
+    except Exception as exc:
+        print(f"[tg_tts] voice STT read error: {type(exc).__name__}", flush=True)
+        return ""

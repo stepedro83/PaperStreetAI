@@ -24,7 +24,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-from tg_tts import send_telegram_voice, synthesize_gemini_tts_ogg
+from tg_tts import send_telegram_voice, synthesize_gemini_tts_ogg, transcribe_audio_gemini
 
 CONFIG_DIR = os.environ.get("TELEGRAM_CONFIG_DIR", os.path.expanduser("~/.config/agy-telegram"))
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
@@ -426,11 +426,22 @@ def main():
                         f"[Contesto ultimi avvisi proattivi inviati su Telegram (l'utente potrebbe rispondere direttamente a uno di questi):\n{ctx_lines}\n]"
                     )
 
+                voice_transcript = ""
+                if is_voice_in and attachment_path:
+                    voice_transcript = transcribe_audio_gemini(attachment_path)
+                    if voice_transcript:
+                        print(f"[telegram_bridge] Voice STT ok ({len(voice_transcript)}c)", flush=True)
+
                 if attachment_path:
                     parts.append(f"[Allegato inviato dall'utente su Telegram, salvato in: {attachment_path}]")
 
+                if voice_transcript:
+                    parts.append(f"[Trascrizione automatica del messaggio vocale Telegram]:\n{voice_transcript}")
+
                 if text:
                     parts.append(f"Messaggio dell'utente:\n{text}")
+                elif voice_transcript:
+                    parts.append("Rispondi al messaggio vocale trascritto sopra.")
                 else:
                     parts.append("Analizza l'allegato inviato e dimmi come posso aiutarti.")
 
@@ -452,7 +463,11 @@ def main():
                         save_json(STATE_PATH, state)
                     if append_shared_turn is not None:
                         try:
-                            disp_u = text if text else ("[Voice message]" if is_voice_in else "[Attachment]")
+                            disp_u = text or (
+                                f"🎤 {voice_transcript}"
+                                if voice_transcript
+                                else ("[Voice message]" if is_voice_in else "[Attachment]")
+                            )
                             clean_for_hist = SEND_FILE_RE.sub("", reply).strip()
                             append_shared_turn(disp_u, clean_for_hist, new_cid, source="telegram")
                         except Exception as se:

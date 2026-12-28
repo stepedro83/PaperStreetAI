@@ -3,6 +3,8 @@ import json
 import os
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 
 SCRIPTS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
 if SCRIPTS_DIR not in sys.path:
@@ -43,6 +45,10 @@ def trigger_agy(cfg, prompt):
     ]
     if active_model:
         cmd.extend(["--model", active_model])
+        if not active_model.endswith(("-low", "-medium", "-high", "-xhigh")):
+            cmd.extend(["--effort", cfg.get("effort", "low")])
+    else:
+        cmd.extend(["--effort", cfg.get("effort", "low")])
     cmd.extend(["--print", prompt])
 
     env = os.environ.copy()
@@ -57,6 +63,36 @@ def trigger_agy(cfg, prompt):
         env=env,
     )
     return proc.returncode, (proc.stdout or "").strip(), (proc.stderr or "").strip()
+
+
+def trigger_dashboard_trusted(prompt: str, label: str = "") -> tuple[int, str, str]:
+    """Delegate a trusted WhatsApp /ai command to dashboard (which owns privileged MCPs)."""
+    url = os.environ.get("DASHBOARD_INTERNAL_URL", "http://agy-dashboard:8088").rstrip("/") + "/api/internal/wa-ai"
+    token = os.environ.get("MOBILE_API_TOKEN", "").strip()
+    if not token:
+        return 1, "", "dashboard delegation error: MOBILE_API_TOKEN not configured"
+    payload = json.dumps({"label": label, "prompt": prompt}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {token}",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=280) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        return int(data.get("rc", 0 if data.get("ok") else 1)), str(data.get("stdout") or ""), str(data.get("stderr") or "")
+    except urllib.error.HTTPError as exc:
+        try:
+            body = exc.read().decode("utf-8", "ignore")[:400]
+        except Exception:
+            body = ""
+        return 1, "", f"dashboard delegation error: HTTP {exc.code} {body}"
+    except Exception as exc:
+        return 1, "", f"dashboard delegation error: {exc}"
 
 
 def build_whatsapp_ai_command_prompt(cmd_bundle, cfg):

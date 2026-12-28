@@ -8,6 +8,7 @@ recent activity log, and zero-token preflight preview.
 """
 import datetime
 import glob
+import gzip
 import hmac
 import http.server
 import json
@@ -50,7 +51,10 @@ _MOBILE_ALLOWED_EXTS = {"m4a", "ogg", "wav", "mp3", "webm"}
 
 _QUOTA_CACHE = {"ts": 0.0, "text": ""}
 _HA_CACHE = {"ts": 0.0, "status": "off"}
-_KB_CACHE = {"ts": 0.0, "data": None}
+_KB_CACHE = {"ts": 0.0, "data": None, "fp": None}
+_STATUS_CACHE = {"ts": 0.0, "data": None, "refreshing": False}
+_STATUS_LOCK = threading.Lock()
+_VECNA_STATUS_CACHE = {"ts": 0.0, "data": None}
 _WIKILINK_RE = re.compile(r"\[\[([^\[\]]+)\]\]")
 _BATCH_LOCK = threading.Lock()
 _BATCH_STATE = {
@@ -479,10 +483,34 @@ def _norm_wikilink_target(raw):
     return target.split("/")[-1].strip().lower()
 
 
+def _kb_fingerprint():
+    """Cheap mtime+size fingerprint of core wiki sentinel files."""
+    items = []
+    for rel in (
+        "index.md",
+        "log.md",
+        "graph_manifest.json",
+        os.path.join("wiki", "syntheses", "urgent-action-items.md"),
+    ):
+        p = os.path.join(WIKI_DIR, rel)
+        try:
+            st = os.stat(p)
+            items.append((int(st.st_mtime), st.st_size))
+        except OSError:
+            items.append((0, 0))
+    return tuple(items)
+
+
 def get_kb_index(force=False):
     """Scan WIKI_DIR markdown notes, graph_manifest.json, and wikilinks (zero LLM tokens)."""
     now = time.time()
-    if not force and _KB_CACHE["data"] is not None and (now - _KB_CACHE["ts"] < 10):
+    fp = _kb_fingerprint()
+    if (
+        not force
+        and _KB_CACHE["data"] is not None
+        and _KB_CACHE.get("fp") == fp
+        and (now - _KB_CACHE["ts"] < 120)
+    ):
         return _KB_CACHE["data"]
 
     graph_manifest = load_json(os.path.join(WIKI_DIR, "graph_manifest.json"), {})
@@ -613,6 +641,40 @@ def get_kb_index(force=False):
     }
     _KB_CACHE["ts"] = now
     _KB_CACHE["data"] = data
+    _KB_CACHE["fp"] = fp
+    return data
+
+
+def _refresh_status_bg():
+    try:
+        data = collect_status()
+        with _STATUS_LOCK:
+            _STATUS_CACHE["data"] = data
+            _STATUS_CACHE["ts"] = time.time()
+    finally:
+        with _STATUS_LOCK:
+            _STATUS_CACHE["refreshing"] = False
+
+
+def get_cached_status(force=False):
+    """Stale-while-revalidate status cache (15s TTL) so /api/status answers in <5ms."""
+    now = time.time()
+    with _STATUS_LOCK:
+        cached = _STATUS_CACHE["data"]
+        age = now - _STATUS_CACHE["ts"]
+        refreshing = _STATUS_CACHE["refreshing"]
+    if not force and cached is not None:
+        if age >= 15 and not refreshing:
+            with _STATUS_LOCK:
+                if not _STATUS_CACHE["refreshing"]:
+                    _STATUS_CACHE["refreshing"] = True
+                    threading.Thread(target=_refresh_status_bg, daemon=True).start()
+        return cached
+    data = collect_status()
+    with _STATUS_LOCK:
+        _STATUS_CACHE["data"] = data
+        _STATUS_CACHE["ts"] = time.time()
+        _STATUS_CACHE["refreshing"] = False
     return data
 
 
@@ -2722,6 +2784,8 @@ async function toggleBravePower() {
 /* ===== OBSIDIAN-STYLE KNOWLEDGE BASE + RAG SEARCH + GRAPH VIEW ===== */
 const KB = {
   loaded: false,
+  scope: 'core',
+  totalNotes: 0,
   notes: [],
   edges: [],
   slugMap: {},
@@ -2742,13 +2806,17 @@ const KB_CAT_COLORS = {
   root: '#22c55e',
 };
 
-async function loadKB(force = false) {
-  if (KB.loaded && !force) {
+async function loadKB(force = false, scope = null) {
+  const targetScope = scope || KB.scope || 'core';
+  if (KB.loaded && !force && targetScope === KB.scope) {
     if (KB.mode === 'graph') initKBGraph();
     return;
   }
-  const r = await fetch(`/api/kb/index${force ? '?force=1' : ''}`);
+  const qs = `scope=${encodeURIComponent(targetScope)}${force ? '&force=1' : ''}`;
+  const r = await fetch(`/api/kb/index?${qs}`);
   const d = await r.json();
+  KB.scope = d.scope || targetScope;
+  KB.totalNotes = d.total_notes || (d.stats && d.stats.total_notes) || (d.notes || []).length;
   KB.notes = d.notes || [];
   KB.edges = d.edges || [];
   KB.slugMap = d.slug_map || {};
@@ -2891,7 +2959,14 @@ function renderKBList() {
       <span class="kb-item-title">${escHtml(n.title)}</span>
       <span class="kb-cnt">${deg ? deg + '↗' : ''}</span>
     </div>`;
-  }).join('');
+  }).join('') + (
+    KB.scope === 'core' && KB.totalNotes > KB.notes.length
+      ? `<div style="padding:8px;margin-top:6px;border-top:1px solid var(--border);font-size:.72rem;color:var(--muted);text-align:center;">
+          Showing core + top 250 sources (${KB.notes.length} / ${KB.totalNotes}) · Enter for full RAG
+          <div style="margin-top:5px;"><button onclick="loadKB(false,'full')" style="padding:3px 9px;font-size:.72rem;">Load all ${KB.totalNotes}</button></div>
+        </div>`
+      : ''
+  );
 }
 
 function renderUrgentCard() {
@@ -2923,6 +2998,10 @@ function formatInlineMd(s) {
     const targetPath = resolveWikilink(parts[0]);
     if (targetPath) {
       return `<a class="wikilink" href="#" onclick="openKBNote(${JSON.stringify(targetPath).replace(/"/g, '&quot;')});return false;">${label}</a>`;
+    }
+    if (KB.scope === 'core') {
+      const slug = parts[0].split('|')[0].split('#')[0].trim().replace(/\\.md$/i, '').split('/').pop().trim().toLowerCase();
+      return `<a class="wikilink" href="#" onclick="openKBSlug(${JSON.stringify(slug).replace(/"/g, '&quot;')});return false;">${label}</a>`;
     }
     return `<span class="wikilink missing" title="Note not yet created">${label}</span>`;
   });
@@ -3007,6 +3086,16 @@ function renderMarkdown(md) {
   flushList(); flushTable();
   if (inCode) html += `<pre>${escHtml(codeBuf.join('\\n'))}</pre>`;
   return html;
+}
+
+async function openKBSlug(slug) {
+  const r = await fetch(`/api/kb/note?slug=${encodeURIComponent(slug)}`);
+  if (r.ok) {
+    const d = await r.json();
+    if (d && d.path) { openKBNote(d.path); return; }
+  }
+  const mdBox = document.getElementById('kb-md');
+  if (mdBox) mdBox.innerHTML = `<div style="color:var(--err);padding:12px;">Note not found: ${escHtml(slug)}</div>`;
 }
 
 async function openKBNote(relPath, pushHistory = true, openTab = true) {
@@ -3220,7 +3309,7 @@ function initKBGraph() {
     if (ca !== cb) return ca - cb;
     return (degMap[b.path] || 0) - (degMap[a.path] || 0);
   });
-  const picked = candidates.slice(0, 240);
+  const picked = candidates.slice(0, 200);
 
   const nodes = [];
   const nodeById = {};
@@ -3276,6 +3365,13 @@ function initKBGraph() {
     return null;
   };
 
+  const kick = () => {
+    if (!st.raf && KB.mode === 'graph' && KB.graph === st) {
+      st.raf = requestAnimationFrame(step);
+    }
+  };
+  st.kick = kick;
+
   canvas.onmousedown = e => {
     const r = canvas.getBoundingClientRect();
     const cx = e.clientX - r.left, cy = e.clientY - r.top;
@@ -3284,6 +3380,7 @@ function initKBGraph() {
     const hit = hitNode(w.x, w.y);
     if (hit) { st.drag = hit; st.alpha = Math.max(st.alpha, 0.35); }
     else { st.panning = true; }
+    kick();
   };
   canvas.onmousemove = e => {
     const r = canvas.getBoundingClientRect();
@@ -3292,12 +3389,16 @@ function initKBGraph() {
     const w = toWorld(cx, cy);
     if (st.drag) {
       st.drag.x = w.x; st.drag.y = w.y; st.drag.vx = 0; st.drag.vy = 0;
+      kick();
     } else if (st.panning) {
       st.tx += cx - st.px; st.ty += cy - st.py;
       st.px = cx; st.py = cy;
+      kick();
     } else {
+      const prev = st.hover;
       st.hover = hitNode(w.x, w.y);
       canvas.style.cursor = st.hover ? 'pointer' : 'grab';
+      if (st.hover !== prev) kick();
     }
   };
   window.onmouseup = () => {
@@ -3308,6 +3409,7 @@ function initKBGraph() {
     e.preventDefault();
     const f = e.deltaY < 0 ? 1.12 : 0.89;
     st.scale = Math.max(0.25, Math.min(4.0, st.scale * f));
+    kick();
   };
 
   const step = () => {
@@ -3430,7 +3532,11 @@ function initKBGraph() {
       }
     }
     ctx.restore();
-    st.raf = requestAnimationFrame(step);
+    if (st.alpha > 0.015 || st.drag || st.panning) {
+      st.raf = requestAnimationFrame(step);
+    } else {
+      st.raf = null;
+    }
   };
   st.raf = requestAnimationFrame(step);
 }
@@ -3778,20 +3884,40 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass  # keep container logs clean
 
+    def handle_one_request(self):
+        try:
+            super().handle_one_request()
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
     def _send(self, code, content_type, body_bytes):
-        self.send_response(code)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body_bytes)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(body_bytes)
+        try:
+            use_gzip = (
+                len(body_bytes) > 1024
+                and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+                and content_type.startswith(("text/", "application/json", "application/javascript", "image/svg"))
+            )
+            payload = gzip.compress(body_bytes, compresslevel=5) if use_gzip else body_bytes
+            self.send_response(code)
+            self.send_header("Content-Type", content_type)
+            if use_gzip:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Content-Length", str(len(payload)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(payload)
+        except (BrokenPipeError, ConnectionResetError):
+            return
 
     def do_GET(self):
         parsed_path = urllib.parse.urlparse(self.path).path
         if parsed_path in ("/", "/index.html"):
             self._send(200, "text/html; charset=utf-8", HTML_PAGE.encode("utf-8"))
-        elif self.path == "/api/status":
-            body = json.dumps(collect_status(), ensure_ascii=False).encode("utf-8")
+        elif self.path.startswith("/api/status"):
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            force = qs.get("force", ["0"])[0] in ("1", "true", "yes")
+            body = json.dumps(get_cached_status(force=force), ensure_ascii=False).encode("utf-8")
             self._send(200, "application/json; charset=utf-8", body)
         elif self.path == "/api/brave/status":
             body = json.dumps(_brave_ctl_req("/status"), ensure_ascii=False).encode("utf-8")
@@ -3808,19 +3934,41 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif self.path.startswith("/api/kb/index"):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             force = qs.get("force", ["0"])[0] == "1"
+            scope = qs.get("scope", ["core"])[0].lower()
             idx = get_kb_index(force=force)
+            if scope == "full":
+                kept_notes = idx["notes"]
+                kept_edges = idx["edges"]
+                kept_slug_map = idx["slug_map"]
+                out_scope = "full"
+            else:
+                core = [n for n in idx["notes"] if n["category"] != "sources"]
+                srcs = [n for n in idx["notes"] if n["category"] == "sources"]
+                srcs.sort(key=lambda n: (n["link_count"] + n["backlink_count"], n["mtime"]), reverse=True)
+                kept_notes = core + srcs[:250]
+                kept_paths = {n["path"] for n in kept_notes}
+                kept_edges = [e for e in idx["edges"] if e["source"] in kept_paths and e["target"] in kept_paths]
+                kept_slug_map = {k: v for k, v in idx["slug_map"].items() if v in kept_paths}
+                out_scope = "core"
             payload = {
+                "scope": out_scope,
+                "total_notes": len(idx["notes"]),
+                "shown_notes": len(kept_notes),
                 "stats": idx["stats"],
-                "notes": idx["notes"],
-                "edges": idx["edges"],
-                "slug_map": idx["slug_map"],
+                "notes": kept_notes,
+                "edges": kept_edges,
+                "slug_map": kept_slug_map,
             }
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self._send(200, "application/json; charset=utf-8", body)
         elif self.path.startswith("/api/kb/note"):
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             rel_path = qs.get("path", [""])[0]
-            note = get_kb_note(rel_path)
+            if not rel_path:
+                slug = qs.get("slug", [""])[0].strip().lower()
+                if slug:
+                    rel_path = get_kb_index()["slug_map"].get(slug, "")
+            note = get_kb_note(rel_path) if rel_path else None
             if note is None:
                 self._send(404, "application/json; charset=utf-8", b'{"error":"Note not found"}')
             else:
@@ -3935,7 +4083,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 sys.path.insert(0, os.path.join(HOMELAB_DIR, "scripts"))
                 import vecna_ctl
                 cfg = vecna_ctl.load_routing()
-                st = vecna_ctl.check_online(str(cfg.get("vecna_host")), int(cfg.get("vecna_port")), timeout=1.5)
+                now_v = time.time()
+                if _VECNA_STATUS_CACHE["data"] is not None and (now_v - _VECNA_STATUS_CACHE["ts"] < 10):
+                    st = _VECNA_STATUS_CACHE["data"]
+                else:
+                    st = vecna_ctl.check_online(str(cfg.get("vecna_host")), int(cfg.get("vecna_port")), timeout=1.2)
+                    _VECNA_STATUS_CACHE["data"] = st
+                    _VECNA_STATUS_CACHE["ts"] = now_v
                 body = json.dumps({"ok": True, "config": cfg, "vecna": st}, ensure_ascii=False).encode("utf-8")
                 self._send(200, "application/json; charset=utf-8", body)
             except Exception as exc:
@@ -4087,6 +4241,40 @@ class Handler(http.server.BaseHTTPRequestHandler):
             code = 202 if ok else 409
             body = json.dumps({"ok": ok, "message": msg}).encode("utf-8")
             self._send(code, "application/json; charset=utf-8", body)
+        elif self.path == "/api/internal/wa-ai":
+            if not _check_mobile_auth(self.headers):
+                self._send(401, "application/json; charset=utf-8", b'{"ok":false,"error":"Unauthorized"}')
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(min(length, 262144)).decode("utf-8") if length > 0 else "{}"
+                data = json.loads(raw) if raw.strip() else {}
+            except Exception:
+                self._send(400, "application/json; charset=utf-8", b'{"ok":false,"error":"Invalid JSON"}')
+                return
+            prompt = str(data.get("prompt") or "").strip()
+            label = str(data.get("label") or "WA:/ai").strip()
+            if not prompt:
+                self._send(400, "application/json; charset=utf-8", b'{"ok":false,"error":"Empty prompt"}')
+                return
+            try:
+                watcher_dir = os.path.join(HOMELAB_DIR, "event-watcher")
+                if watcher_dir not in sys.path:
+                    sys.path.insert(0, watcher_dir)
+                from config import load_config as _watcher_load_config
+                from triggers import trigger_agy as _watcher_trigger_agy
+                cfg = _watcher_load_config()
+                rc, out, err = _watcher_trigger_agy(cfg, prompt)
+                payload = {
+                    "ok": rc == 0,
+                    "rc": rc,
+                    "label": label,
+                    "stdout": out[-2000:],
+                    "stderr": err[-1000:],
+                }
+                self._send(200 if rc == 0 else 500, "application/json; charset=utf-8", json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+            except Exception as exc:
+                self._send(500, "application/json; charset=utf-8", json.dumps({"ok": False, "rc": 1, "error": str(exc)}).encode("utf-8"))
         elif self.path in ("/api/mobile/chat", "/api/web/chat"):
             if self.path.startswith("/api/mobile/") and not _check_mobile_auth(self.headers):
                 self._send(401, "application/json; charset=utf-8", b'{"ok":false,"error":"Unauthorized"}')
@@ -4270,6 +4458,7 @@ def _mqtt_telemetry_loop():
 
 
 def main():
+    threading.Thread(target=_refresh_status_bg, daemon=True).start()
     threading.Thread(target=_mqtt_telemetry_loop, daemon=True).start()
     print(f"[dashboard] Listening on http://0.0.0.0:{PORT} (read-only)", flush=True)
     with ReusableTCPServer(("0.0.0.0", PORT), Handler) as httpd:

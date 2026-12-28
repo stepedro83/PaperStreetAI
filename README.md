@@ -122,7 +122,7 @@ Follow these steps:
 - **Local Tesseract OCR** (`ita+eng+deu+fra`) — 0 tokens
 - **Morning Briefing** (Calendar + open urgents + Home Assistant) — 0 tokens
 - **Nightly context auto-reset** (keeps UI chat visible, resets model session) — 0 tokens
-- **Zero-bloat UI**: single-file Python/HTML/JS dashboard + installable PWA
+- **Zero-bloat UI**: single-file Python/HTML/JS dashboard (gzip + stale-while-revalidate + pruned `core` graph + 0% idle canvas) + installable PWA
 
 </td>
 </tr>
@@ -222,6 +222,7 @@ Open **`http://127.0.0.1:8088`** → **Knowledge Base**.
 - [`operations-and-patching.md`](demo-wiki/wiki/concepts/operations-and-patching.md) — Day-2 ops, upgrades, safe patching, Git backups, local OCR backfill.
 - [`extending-and-plugins.md`](demo-wiki/wiki/concepts/extending-and-plugins.md) — Adding MCP servers, ingestion sources, 0-token cron jobs, and custom LLM providers.
 - [`contributing.md`](demo-wiki/wiki/concepts/contributing.md) — PR workflow, coding standards, zero-PII checklist, and tests.
+- **Zero-token media & audio helpers**: `scripts/tidal_lidarr_sync.py` (syncs Music Assistant's Tidal library to Lidarr in `:ro` mode, zero Tidal OAuth) and unified Gemini TTS / STT (`telegram-bridge/tg_tts.py`).
 
 ---
 
