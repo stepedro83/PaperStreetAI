@@ -27,6 +27,7 @@ DEFAULT_WA_DB = os.environ.get(
     "WA_DB_PATH",
     os.path.expanduser("~/tools/whatsapp-mcp/whatsapp-bridge/store/messages.db"),
 )
+DEFAULT_TG_USER_DB = os.environ.get("TG_USER_DB_PATH", "/home/agy/tg-user-store/messages.db")
 MAX_GMAIL = 10
 MAX_DRIVE_FOLDER_FILES = 15
 MAX_WA_CHATS = 2
@@ -34,6 +35,9 @@ MAX_WA_NEW_MSGS = 40
 MAX_WA_WINDOW = 400
 MAX_WA_AUDIO_PER_BATCH = 8
 MIN_WA_AUDIO_BYTES = 15000
+MAX_TG_CHATS = 2
+MAX_TG_NEW_MSGS = 30
+MAX_TG_WINDOW = 400
 
 
 def load_json(path):
@@ -480,6 +484,116 @@ def main():
         "next_backfill_chats": next_wa_chats,
         "total_pending_audio": len(pending_audio),
         "next_audio_batch": pending_audio[:MAX_WA_AUDIO_PER_BATCH],
+    }
+
+    # 3b. Telegram User DMs (read-only SQLite + manifest sync)
+    tm_path = f"{WIKI}/telegram_manifest.json"
+    tg_db_path = os.environ.get("TG_USER_DB_PATH") or DEFAULT_TG_USER_DB
+    try:
+        from sync_telegram_manifest import sync_manifest as _sync_tg_manifest
+        _sync_tg_manifest(wiki_dir=WIKI, db_path=tg_db_path)
+    except Exception:
+        pass
+    tm = load_json(tm_path)
+    tg_cursor = (tm.get("cursors") or {}).get("incremental_after", "")
+    tg_chats_map = tm.setdefault("chats", {})
+    tg_new_msgs = []
+    tg_requeued = []
+    latest_tg_ts = tg_cursor.replace("T", " ")
+
+    if tg_db_path and os.path.exists(tg_db_path):
+        try:
+            tconn = sqlite3.connect(f"file:{tg_db_path}?mode=ro", uri=True)
+            tg_stats = {
+                str(cid): (int(cnt), min_ts or "", max_ts or "")
+                for cid, cnt, min_ts, max_ts in tconn.execute(
+                    "SELECT chat_id, COUNT(*), MIN(replace(timestamp, 'T', ' ')), MAX(replace(timestamp, 'T', ' ')) "
+                    "FROM messages GROUP BY chat_id"
+                ).fetchall()
+            }
+            tm_dirty = False
+            for cid, info in tg_chats_map.items():
+                if cid not in tg_stats:
+                    continue
+                db_cnt, db_min, db_max = tg_stats[cid]
+                prev_cnt = int(info.get("msg_count") or 0)
+                prev_min = (info.get("first_message_time") or "").replace("T", " ")
+                grew_older = bool(db_min and prev_min and db_min < prev_min)
+                if db_cnt > prev_cnt or grew_older:
+                    info["msg_count"] = db_cnt
+                    if db_min and (not prev_min or db_min < prev_min):
+                        info["first_message_time"] = db_min
+                    if db_max:
+                        info["last_message_time"] = db_max
+                    tm_dirty = True
+                    if info.get("status") == "compiled" and (db_cnt - prev_cnt >= 3 or prev_cnt == 0 or grew_older):
+                        info["status"] = "pending_distill"
+                        info["requeued_reason"] = f"history_expanded ({prev_cnt}->{db_cnt})"
+                        tg_requeued.append(info.get("name") or cid)
+            if tm_dirty and os.path.exists(tm_path):
+                tmp_tm = f"{tm_path}.tmp.{os.getpid()}"
+                with open(tmp_tm, "w", encoding="utf-8") as f:
+                    json.dump(tm, f, indent=2, ensure_ascii=False)
+                os.replace(tmp_tm, tm_path)
+
+            trows = []
+            if tg_cursor:
+                trows = tconn.execute(
+                    "SELECT id, chat_id, timestamp, is_from_me, coalesce(sender_name, ''), "
+                    "substr(coalesce(content, ''), 1, 240), coalesce(media_type, ''), coalesce(filename, '') "
+                    "FROM messages WHERE replace(timestamp, 'T', ' ') > replace(?, 'T', ' ') "
+                    "AND (coalesce(content, '') != '' OR media_type IN ('image', 'document', 'audio')) "
+                    "ORDER BY replace(timestamp, 'T', ' ') DESC LIMIT ?",
+                    (tg_cursor, MAX_TG_NEW_MSGS),
+                ).fetchall()
+            else:
+                max_row = tconn.execute("SELECT MAX(replace(timestamp, 'T', ' ')) FROM messages").fetchone()
+                if max_row and max_row[0]:
+                    latest_tg_ts = str(max_row[0])
+            for msg_id, cid, ts, from_me, sname, txt, media_type, filename in trows:
+                ts_norm = str(ts).replace("T", " ")
+                if ts_norm > latest_tg_ts:
+                    latest_tg_ts = ts_norm
+                cname = sanitize_text(tg_chats_map.get(str(cid), {}).get("name") or sname or str(cid), 80)
+                item = {
+                    "id": msg_id,
+                    "chat": cname,
+                    "chat_id": str(cid),
+                    "ts": ts_norm,
+                    "me": bool(from_me),
+                    "text": sanitize_text(txt, 240),
+                }
+                if media_type in ("image", "document", "audio"):
+                    item["media_type"] = media_type
+                    item["filename"] = sanitize_text(filename, 80)
+                tg_new_msgs.append(item)
+            tconn.close()
+        except Exception as e:
+            out["telegram_error"] = str(e)
+
+    tg_pending = [
+        (
+            str(info.get("last_message_time") or ""),
+            str(cid),
+            info.get("name") or str(cid),
+            info.get("username") or "",
+            int(info.get("msg_count") or 0),
+        )
+        for cid, info in tg_chats_map.items()
+        if info.get("status") == "pending_distill"
+    ]
+    tg_pending.sort(key=lambda x: x[0], reverse=True)
+    out["telegram"] = {
+        "incremental_after": tg_cursor,
+        "latest_msg_ts": latest_tg_ts,
+        "requeued_expanded_chats": tg_requeued,
+        "new_messages_count": len(tg_new_msgs),
+        "new_messages": tg_new_msgs,
+        "total_pending_chats": len(tg_pending),
+        "next_backfill_chats": [
+            {"chat_id": cid, "name": name, "username": uname, "msg_count": cnt, "window_limit": MAX_TG_WINDOW}
+            for _, cid, name, uname, cnt in tg_pending[:MAX_TG_CHATS]
+        ],
     }
 
     def list_wiki_slugs(subdir):

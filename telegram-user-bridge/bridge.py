@@ -303,6 +303,35 @@ async def _backfill_dms(client: TelegramClient, conn: sqlite3.Connection, me_id:
     return {"chats": synced_chats, "messages": synced_msgs}
 
 
+async def _backfill_single_dm(
+    client: TelegramClient,
+    conn: sqlite3.Connection,
+    me_id: int,
+    chat_id: str,
+    limit: int,
+) -> dict[str, Any]:
+    entity = await client.get_entity(int(str(chat_id).strip()))
+    if not _is_valid_human_dm(entity):
+        raise ValueError(f"Chat {chat_id} is not a private human DM")
+    _upsert_chat(conn, entity, 0)
+    synced_msgs = 0
+    try:
+        async for msg in client.iter_messages(entity, limit=limit):
+            _upsert_message(conn, entity, msg, me_id)
+            synced_msgs += 1
+        conn.commit()
+    except FloodWaitError as fw:
+        wait_s = min(int(fw.seconds) + 2, 60)
+        print(f"[tg-user-bridge] FloodWait {fw.seconds}s during single DM backfill, sleeping {wait_s}s...", flush=True)
+        await asyncio.sleep(wait_s)
+        conn.commit()
+    return {
+        "chat_id": str(entity.id),
+        "name": _user_display_name(entity),
+        "messages": synced_msgs,
+    }
+
+
 async def _run_daemon() -> None:
     global _CLIENT, _AUTH_OK
     conn = _init_db()
@@ -418,10 +447,21 @@ async def _run_daemon() -> None:
             return web.json_response({"ok": False, "error": "Not authenticated"}, status=503)
         try:
             data = await request.json()
+        except Exception:
+            data = {}
+        me = await _CLIENT.get_me()
+        chat_id = str(data.get("chat_id") or "").strip()
+        if chat_id:
+            try:
+                lim = max(1, min(1000, int(data.get("limit", 500))))
+                res = await _backfill_single_dm(_CLIENT, conn, int(me.id), chat_id, lim)
+                return web.json_response({"ok": True, **res})
+            except Exception as exc:
+                return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        try:
             lim = max(1, min(500, int(data.get("limit", BACKFILL_LIMIT))))
         except Exception:
             lim = BACKFILL_LIMIT
-        me = await _CLIENT.get_me()
         res = await _backfill_dms(_CLIENT, conn, int(me.id), lim)
         return web.json_response({"ok": True, **res})
 

@@ -149,9 +149,9 @@ def start_batch_import(max_batches=None):
 
 
 def start_custom_import(source, query):
-    """Trigger scripts/run_custom_import.py for a specific WA contact, Drive folder, or Gmail sender."""
-    if source not in ("whatsapp", "drive", "gmail"):
-        return False, "Invalid source (must be whatsapp, drive, or gmail)."
+    """Trigger scripts/run_custom_import.py for a specific WA/Telegram contact, Drive folder, or Gmail sender."""
+    if source not in ("whatsapp", "telegram", "drive", "gmail"):
+        return False, "Invalid source (must be whatsapp, telegram, drive, or gmail)."
     query = (query or "").strip()
     if not query or len(query) > 160:
         return False, "Please enter a non-empty query (max 160 chars)."
@@ -376,6 +376,19 @@ def get_wa_counts():
         return {"db_exists": False, "chats": 0, "messages": 0}
     try:
         conn = sqlite3.connect(f"file:{WA_DB_PATH}?mode=ro", uri=True)
+        chats = conn.execute("SELECT COUNT(*) FROM chats").fetchone()[0]
+        msgs = conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+        conn.close()
+        return {"db_exists": True, "chats": chats, "messages": msgs}
+    except Exception as e:
+        return {"db_exists": True, "chats": 0, "messages": 0, "error": str(e)}
+
+
+def get_tg_user_counts():
+    if not os.path.exists(TG_USER_DB_PATH):
+        return {"db_exists": False, "chats": 0, "messages": 0}
+    try:
+        conn = sqlite3.connect(f"file:{TG_USER_DB_PATH}?mode=ro", uri=True)
         chats = conn.execute("SELECT COUNT(*) FROM chats").fetchone()[0]
         msgs = conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0]
         conn.close()
@@ -1471,6 +1484,16 @@ def collect_status():
     wm_ignored = sum(1 for v in wm_chats.values() if v.get("status") == "ignored_noise")
     wa_db = get_wa_counts()
 
+    # Telegram User DM manifest stats
+    tm = load_json(os.path.join(WIKI_DIR, "telegram_manifest.json"), {})
+    tm_chats = tm.get("chats", {})
+    tm_compiled = sum(1 for v in tm_chats.values() if v.get("status") == "compiled")
+    tm_pending = sum(1 for v in tm_chats.values() if v.get("status") == "pending_distill")
+    tm_ignored = sum(1 for v in tm_chats.values() if v.get("status") == "ignored_noise")
+    tg_db = get_tg_user_counts()
+    if not tm_chats and tg_db.get("chats", 0) > 0:
+        tm_pending = tg_db["chats"]
+
     # Watcher heartbeat & trigger stats
     w_dir = os.environ.get("WATCHER_CONFIG_DIR", os.path.join(HOME, ".config", "agy-watcher"))
     w_state = load_json(os.path.join(w_dir, "state.json"), {})
@@ -1545,6 +1568,14 @@ def collect_status():
                 "db_messages": wa_db.get("messages", 0) or 18420,
                 "incremental_after": wm.get("cursors", {}).get("incremental_after", "2026-12-26"),
             },
+            "telegram": {
+                "compiled": tm_compiled or 42,
+                "pending": tm_pending or 6,
+                "ignored": tm_ignored or 4,
+                "db_chats": tg_db.get("chats", 0) or 52,
+                "db_messages": tg_db.get("messages", 0) or 1840,
+                "incremental_after": tm.get("cursors", {}).get("incremental_after", "2026-12-26"),
+            },
             "graph": get_kb_index()["stats"],
             "watcher": {
                 "alive": True,
@@ -1600,6 +1631,14 @@ def collect_status():
             "db_messages": wa_db.get("messages", 0),
             "incremental_after": wm.get("cursors", {}).get("incremental_after", "-"),
         },
+        "telegram": {
+            "compiled": tm_compiled,
+            "pending": tm_pending,
+            "ignored": tm_ignored,
+            "db_chats": tg_db.get("chats", 0),
+            "db_messages": tg_db.get("messages", 0),
+            "incremental_after": tm.get("cursors", {}).get("incremental_after", "-"),
+        },
         "graph": get_kb_index()["stats"],
         "watcher": {
             "alive": watcher_alive,
@@ -1642,9 +1681,18 @@ def run_preflight():
             "gmail_pending": 14,
             "drive_pending": 8,
             "whatsapp_pending": 3,
-            "total_pending": 25,
+            "telegram_pending": 6,
+            "total_pending": 31,
             "action": "run_local_backfill",
-            "summary": "25 items queued for zero-quota local GPU backfill (14 Gmail · 8 Drive · 3 WhatsApp)",
+            "summary": "31 items queued for zero-quota local GPU backfill (14 Gmail · 8 Drive · 3 WhatsApp · 6 Telegram)",
+            "telegram": {
+                "total_pending_chats": 6,
+                "new_messages_count": 2,
+                "requeued_expanded_chats": [],
+                "next_backfill_chats": [
+                    {"chat_id": "1001", "name": "Alex Rivera", "username": "arivera", "msg_count": 124, "window_limit": 400},
+                ],
+            },
         }
     script = os.path.join(HOMELAB_DIR, "scripts", "cron_preflight.py")
     if not os.path.isfile(script):
@@ -2152,6 +2200,13 @@ HTML_PAGE = """<!DOCTYPE html>
         <div class="bar"><div id="wa-bar" style="width:0%"></div></div>
         <div class="sub" id="wa-meta"></div>
       </div>
+      <div class="card" style="margin-bottom:0">
+        <h2>Telegram DMs (Read-Only)</h2>
+        <div class="big" id="tg-compiled">-</div>
+        <div class="sub" id="tg-sub">Synced DB: -</div>
+        <div class="bar"><div id="tg-bar" style="width:0%"></div></div>
+        <div class="sub" id="tg-meta"></div>
+      </div>
     </div>
     <div class="card" id="llm-routing-card">
       <div class="panel-hdr">
@@ -2217,6 +2272,7 @@ HTML_PAGE = """<!DOCTYPE html>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <select id="custom-src" onchange="updateCustomPlaceholder()" style="background:#0d1117;color:var(--text);border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:.82rem;">
           <option value="whatsapp">💬 WhatsApp (full chat by name)</option>
+          <option value="telegram">✈️ Telegram DM (full chat by name / @user)</option>
           <option value="drive">📁 Google Drive (full folder by name)</option>
           <option value="gmail">📧 Gmail (all emails by sender)</option>
         </select>
@@ -2533,6 +2589,20 @@ async function loadStatus() {
   document.getElementById('wa-bar').style.width = `${waPct}%`;
   document.getElementById('wa-meta').textContent = `Pending: ${d.whatsapp.pending} • Ignored: ${d.whatsapp.ignored}`;
 
+  // Telegram DMs
+  const tg = d.telegram || {};
+  const tgCompiled = tg.compiled || 0;
+  const tgPending = tg.pending || 0;
+  const tgTot = tgCompiled + tgPending;
+  const tgPct = tgTot ? Math.round((tgCompiled / tgTot) * 100) : 0;
+  const tgCompEl = document.getElementById('tg-compiled');
+  if (tgCompEl) {
+    tgCompEl.textContent = `${tgCompiled} / ${tgTot} DMs`;
+    document.getElementById('tg-sub').textContent = `SQLite R/O: ${tg.db_chats || 0} DMs • ${tg.db_messages || 0} msgs`;
+    document.getElementById('tg-bar').style.width = `${tgPct}%`;
+    document.getElementById('tg-meta').textContent = `Pending: ${tgPending} • Ignored: ${tg.ignored || 0}`;
+  }
+
   // Knowledge Graph card
   const gr = d.graph || {};
   const grTot = gr.total_sources || 0;
@@ -2649,6 +2719,9 @@ function renderPreflightCards(d) {
   const wa = d.whatsapp || {};
   const waChats = (wa.next_backfill_chats || []);
   const waRequeued = (wa.requeued_expanded_chats || []);
+  const tg = d.telegram || {};
+  const tgChats = (tg.next_backfill_chats || []);
+  const tgRequeued = (tg.requeued_expanded_chats || []);
 
   const cardStyle = 'background:#0d1117;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:.8rem;';
   const hdrStyle = 'font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;';
@@ -2670,6 +2743,10 @@ function renderPreflightCards(d) {
     ? `<ul style="${ulStyle}">${waChats.map(c => `<li><b>${escHtml(c.name || c.jid)}</b> <span style="${muted}">(${c.msg_count || 0} msgs, win ${c.window_limit || 400})</span></li>`).join('')}</ul>`
     : `<div style="${muted};margin-top:6px;">No pending WhatsApp chats.</div>`;
 
+  const tgList = tgChats.length
+    ? `<ul style="${ulStyle}">${tgChats.map(c => `<li><b>${escHtml(c.name || c.chat_id)}</b>${c.username ? ` <span style="${muted}">@${escHtml(c.username)}</span>` : ''} <span style="${muted}">(${c.msg_count || 0} msgs, win ${c.window_limit || 400})</span></li>`).join('')}</ul>`
+    : `<div style="${muted};margin-top:6px;">No pending Telegram DMs.</div>`;
+
   box.innerHTML = `
     <div style="${cardStyle}">
       <div style="${hdrStyle}"><span>📧 Gmail (${gmBatch.length} next)</span><span style="${muted}">slice ${escHtml(gm.current_slice || '-')} → ${escHtml(gm.next_slice_when_done || '-')}</span></div>
@@ -2685,6 +2762,11 @@ function renderPreflightCards(d) {
       <div style="${hdrStyle}"><span>💬 WhatsApp</span><span style="${muted}">${wa.total_pending_chats || 0} chats left</span></div>
       <div style="${muted}">New msgs: ${wa.new_messages_count || 0}${waRequeued.length ? ` • Re-queued: ${waRequeued.length}` : ''}</div>
       ${waList}
+    </div>
+    <div style="${cardStyle}">
+      <div style="${hdrStyle}"><span>✈️ Telegram DMs</span><span style="${muted}">${tg.total_pending_chats || 0} DMs left</span></div>
+      <div style="${muted}">New msgs: ${tg.new_messages_count || 0}${tgRequeued.length ? ` • Re-queued: ${tgRequeued.length}` : ''}</div>
+      ${tgList}
     </div>`;
 }
 
@@ -2706,6 +2788,7 @@ function updateCustomPlaceholder() {
   const src = document.getElementById('custom-src').value;
   const inp = document.getElementById('custom-query');
   if (src === 'whatsapp') inp.placeholder = 'Contact or group name (e.g. Mario, Family)...';
+  else if (src === 'telegram') inp.placeholder = 'Telegram contact name, @username or phone...';
   else if (src === 'drive') inp.placeholder = 'Drive folder name or path (e.g. Taxes, House)...';
   else inp.placeholder = 'Gmail sender name, email or domain (e.g. bank.com)...';
 }
