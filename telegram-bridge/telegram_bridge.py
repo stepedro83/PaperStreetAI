@@ -284,7 +284,120 @@ def run_agy(prompt, conversation_id=None, model=None, _retried_fallback=False):
     return reply_text, new_conv_id
 
 
+def _handle_send_confirm_callback(token, allowed_chat_id, cb, confirm_secret):
+    cb_id = cb.get("id")
+    cb_from = (cb.get("from") or {}).get("id")
+    cb_msg = cb.get("message") or {}
+    cb_chat_id = (cb_msg.get("chat") or {}).get("id")
+    cb_msg_id = cb_msg.get("message_id")
+    cb_data = (cb.get("data") or "").strip()
+
+    def _answer(txt):
+        try:
+            tg_call(token, "answerCallbackQuery", {"callback_query_id": cb_id, "text": txt[:190]}, timeout=10)
+        except Exception:
+            pass
+
+    def _edit(txt):
+        if cb_chat_id and cb_msg_id:
+            try:
+                tg_call(
+                    token,
+                    "editMessageText",
+                    {"chat_id": cb_chat_id, "message_id": cb_msg_id, "text": txt[:3900], "reply_markup": {"inline_keyboard": []}},
+                    timeout=10,
+                )
+            except Exception:
+                pass
+
+    if cb_chat_id != allowed_chat_id or cb_from != allowed_chat_id:
+        _answer("Non autorizzato")
+        return
+
+    scripts_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import send_confirm
+
+    if cb_data.startswith("cancel_send:"):
+        req_id = cb_data.split(":", 1)[1].strip()
+        send_confirm.consume_pending_send(req_id)
+        _answer("Invio annullato")
+        _edit("❌ Invio annullato.")
+        return
+
+    if not cb_data.startswith("confirm_send:"):
+        _answer("Azione non riconosciuta")
+        return
+
+    req_id = cb_data.split(":", 1)[1].strip()
+    pending, status = send_confirm.consume_pending_send(req_id)
+    if status == "expired":
+        _answer("Richiesta scaduta")
+        _edit("⌛ Richiesta scaduta. Chiedi di nuovo se vuoi inviare.")
+        return
+    if status != "ok" or not pending:
+        _answer("Richiesta già usata o non trovata")
+        _edit("⚠️ Richiesta già gestita o non trovata.")
+        return
+
+    if not confirm_secret:
+        _answer("Errore configurazione")
+        _edit("⚠️ SEND_CONFIRM_SECRET non configurato su telegram-bridge.")
+        return
+
+    channel = pending.get("channel")
+    recipient = str(pending.get("recipient") or "")
+    label = str(pending.get("recipient_label") or "")
+    message = str(pending.get("message") or "")
+    reply_to = pending.get("reply_to")
+    display = f"{label} ({recipient})" if label and label != recipient else recipient
+    chan_label = "Telegram DM" if channel == "telegram" else "WhatsApp"
+
+    try:
+        tok = send_confirm.make_confirm_token(confirm_secret, channel, recipient, message)
+        if channel == "telegram":
+            base_url = os.environ.get("TG_USER_BRIDGE_URL", "http://telegram-user-bridge:8085").rstrip("/")
+            url = f"{base_url}/api/send"
+            payload = {"recipient": recipient, "message": message, "confirm_token": tok}
+            if reply_to:
+                payload["reply_to"] = int(reply_to)
+        elif channel == "whatsapp":
+            wa_base = os.environ.get("WA_API_URL", "http://whatsapp-bridge:8080/api").rstrip("/")
+            url = f"{wa_base}/send"
+            payload = {"recipient": recipient, "message": message, "confirm_token": tok}
+        else:
+            raise ValueError(f"Unsupported channel: {channel}")
+
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            res = json.loads(resp.read().decode("utf-8"))
+        ok = bool(res.get("ok") or res.get("success"))
+        if ok:
+            preview = message if len(message) <= 600 else message[:600] + "…"
+            _answer("✅ Inviato!")
+            _edit(f"✅ Inviato su {chan_label} a {display}:\n{preview}")
+        else:
+            err = res.get("error") or res.get("message") or str(res)
+            _answer("⚠️ Errore invio")
+            _edit(f"⚠️ Errore invio su {chan_label} a {display}: {err}")
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", "ignore")[:300]
+        _answer(f"Errore HTTP {exc.code}")
+        _edit(f"⚠️ Errore invio su {chan_label} a {display}: HTTP {exc.code} {body}")
+    except Exception as exc:
+        _answer("⚠️ Errore invio")
+        _edit(f"⚠️ Errore invio su {chan_label} a {display}: {exc}")
+
+
 def main():
+    # Pop HMAC signing secret immediately so NO LLM/agy subprocess can ever read it via os.environ
+    confirm_secret = os.environ.pop("SEND_CONFIRM_SECRET", "").strip()
     cfg = load_json(CONFIG_PATH, {})
     token = cfg.get("bot_token")
     allowed_chat_id = cfg.get("allowed_chat_id")
@@ -295,7 +408,7 @@ def main():
         sys.exit(1)
 
     state = load_json(STATE_PATH, {"offset": 0, "conversation_id": None})
-    print(f"[telegram_bridge] Listening (allowed_chat_id={allowed_chat_id})...", flush=True)
+    print(f"[telegram_bridge] Listening (allowed_chat_id={allowed_chat_id}, confirm_1tap={bool(confirm_secret)})...", flush=True)
     try:
         ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
         send_message(
@@ -311,12 +424,17 @@ def main():
             res = tg_call(
                 token,
                 "getUpdates",
-                {"offset": state.get("offset", 0), "timeout": 25, "allowed_updates": ["message"]},
+                {"offset": state.get("offset", 0), "timeout": 25, "allowed_updates": ["message", "callback_query"]},
                 timeout=35,
             )
             for update in res.get("result", []):
                 state["offset"] = update["update_id"] + 1
                 save_json(STATE_PATH, state)
+
+                cb = update.get("callback_query")
+                if cb:
+                    _handle_send_confirm_callback(token, allowed_chat_id, cb, confirm_secret)
+                    continue
 
                 msg = update.get("message") or {}
                 chat = msg.get("chat") or {}

@@ -22,6 +22,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import datetime
+import hashlib
+import hmac
 import os
 import re
 import sqlite3
@@ -57,6 +59,9 @@ ENABLE_SEND = os.environ.get("TG_USER_ENABLE_SEND", "false").lower() == "true"
 TRUSTED_PEERS_RAW = os.environ.get("TG_USER_TRUSTED_PEERS", "")
 MAX_SENDS_PER_HOUR = int(os.environ.get("TG_USER_MAX_SENDS_PER_HOUR", "10"))
 BACKFILL_LIMIT = int(os.environ.get("TG_USER_BACKFILL_LIMIT", "50"))
+SEND_CONFIRM_SECRET = os.environ.get("SEND_CONFIRM_SECRET", "").strip()
+SEND_CONFIRM_TTL_MINUTES = max(1, min(120, int(os.environ.get("SEND_CONFIRM_TTL_MINUTES", "10") or "10")))
+AI_ANCHOR_WINDOW_MINUTES = max(1, min(240, int(os.environ.get("AI_ANCHOR_WINDOW_MINUTES", "30") or "30")))
 AI_PREFIX = os.environ.get("TG_USER_AI_PREFIX", "🤖 [AI Assistant]:").strip()
 LEGACY_PREFIXES = (
     "🤖 [AI Assistant]:",
@@ -65,6 +70,7 @@ LEGACY_PREFIXES = (
 SERVICE_USER_IDS = {777000, 42777}
 
 _SEND_TIMESTAMPS: deque[float] = deque()
+_USED_CONFIRM_NONCES: dict[str, int] = {}
 _CLIENT: TelegramClient | None = None
 _AUTH_OK = False
 
@@ -237,8 +243,9 @@ def _upsert_message(conn: sqlite3.Connection, chat_user: User, msg: Any, me_id: 
     )
 
 
-def _has_recent_ai_anchor(conn: sqlite3.Connection, chat_id: str, window_sec: int = 600) -> bool:
-    cutoff = datetime.datetime.now().astimezone() - datetime.timedelta(seconds=window_sec)
+def _has_recent_ai_anchor(conn: sqlite3.Connection, chat_id: str, window_sec: int | None = None) -> bool:
+    eff_window = window_sec if window_sec is not None else AI_ANCHOR_WINDOW_MINUTES * 60
+    cutoff = datetime.datetime.now().astimezone() - datetime.timedelta(seconds=eff_window)
     cutoff_iso = cutoff.isoformat(sep=" ", timespec="seconds")
     row = conn.execute(
         """
@@ -252,6 +259,34 @@ def _has_recent_ai_anchor(conn: sqlite3.Connection, chat_id: str, window_sec: in
     return row is not None
 
 
+def verify_confirm_token(channel: str, recipient: str, message: str, token: str) -> bool:
+    """Verify single-use HMAC-SHA256 1-tap confirmation token bound to channel, recipient, and message."""
+    if not SEND_CONFIRM_SECRET or not token:
+        return False
+    parts = token.strip().split(":")
+    if len(parts) != 3:
+        return False
+    exp_s, nonce, sig_hex = parts
+    if not re.fullmatch(r"\d+", exp_s) or not re.fullmatch(r"[0-9a-f]{16}", nonce) or not re.fullmatch(r"[0-9a-f]{64}", sig_hex):
+        return False
+    expires_ts = int(exp_s)
+    now_ts = int(time.time())
+    if now_ts > expires_ts or expires_ts > now_ts + SEND_CONFIRM_TTL_MINUTES * 60 + 60:
+        return False
+    expired_nonces = [k for k, exp in _USED_CONFIRM_NONCES.items() if exp < now_ts]
+    for k in expired_nonces:
+        _USED_CONFIRM_NONCES.pop(k, None)
+    if nonce in _USED_CONFIRM_NONCES:
+        return False
+    msg_hash = hashlib.sha256((message or "").strip().encode("utf-8")).hexdigest()
+    payload = f"{channel}|{recipient.strip()}|{msg_hash}|{nonce}|{expires_ts}"
+    expected = hmac.new(SEND_CONFIRM_SECRET.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, sig_hex):
+        return False
+    _USED_CONFIRM_NONCES[nonce] = expires_ts
+    return True
+
+
 def _check_rate_limit() -> bool:
     now = time.time()
     while _SEND_TIMESTAMPS and (now - _SEND_TIMESTAMPS[0]) > 3600:
@@ -262,11 +297,11 @@ def _check_rate_limit() -> bool:
     return True
 
 
-def _append_audit(recipient: str, message: str, prefix_added: bool) -> None:
+def _append_audit(recipient: str, message: str, prefix_added: bool, via: str = "trusted") -> None:
     try:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
         clean = message.replace("\n", " ")[:300]
-        line = f"{datetime.datetime.now().astimezone().isoformat(timespec='seconds')} | to={recipient} | prefix_added={prefix_added} | msg={clean}\n"
+        line = f"{datetime.datetime.now().astimezone().isoformat(timespec='seconds')} | via={via} | to={recipient} | prefix_added={prefix_added} | msg={clean}\n"
         with open(AUDIT_LOG, "a", encoding="utf-8") as f:
             f.write(line)
         os.chmod(AUDIT_LOG, 0o600)
@@ -348,6 +383,9 @@ async def _run_daemon() -> None:
                 "messages": m_cnt,
                 "send_enabled": ENABLE_SEND,
                 "trusted_peers_count": len(trusted_peers),
+                "confirm_enabled": bool(SEND_CONFIRM_SECRET),
+                "confirm_ttl_minutes": SEND_CONFIRM_TTL_MINUTES,
+                "ai_anchor_window_minutes": AI_ANCHOR_WINDOW_MINUTES,
             }
         )
 
@@ -385,11 +423,14 @@ async def _run_daemon() -> None:
         cand_tokens.discard("")
         is_trusted = bool(cand_tokens & trusted_peers)
         has_anchor = _has_recent_ai_anchor(conn, cid)
-        if not is_trusted and not has_anchor:
+        confirm_token = str(data.get("confirm_token") or "").strip()
+        has_confirm = bool(confirm_token) and verify_confirm_token("telegram", raw_recipient, raw_msg, confirm_token)
+        if not is_trusted and not has_anchor and not has_confirm:
             return web.json_response(
                 {"ok": False, "error": f"Recipient {cid} not in TG_USER_TRUSTED_PEERS and no recent /ai anchor"},
                 status=403,
             )
+        auth_via = "confirm" if has_confirm else ("trusted" if is_trusted else "ai_anchor")
 
         if not _check_rate_limit():
             return web.json_response({"ok": False, "error": f"Rate limit exceeded ({MAX_SENDS_PER_HOUR}/hour)"}, status=429)
@@ -401,8 +442,8 @@ async def _run_daemon() -> None:
             _upsert_chat(conn, entity, 0, _fmt_ts(getattr(sent, "date", None)))
             _upsert_message(conn, entity, sent, int(me.id))
             conn.commit()
-            _append_audit(f"{cid} ({_user_display_name(entity)})", final_msg, prefix_added)
-            return web.json_response({"ok": True, "chat_id": cid, "message_id": int(sent.id), "prefix_added": prefix_added})
+            _append_audit(f"{cid} ({_user_display_name(entity)})", final_msg, prefix_added, via=auth_via)
+            return web.json_response({"ok": True, "chat_id": cid, "message_id": int(sent.id), "prefix_added": prefix_added, "via": auth_via})
         except Exception as exc:
             return web.json_response({"ok": False, "error": str(exc)}, status=500)
 

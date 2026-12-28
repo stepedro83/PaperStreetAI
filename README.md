@@ -112,7 +112,7 @@ Follow these steps:
 - WhatsApp & Telegram User (DM-only MTProto) SQLite stores mounted **read-only (`:ro`)** at the kernel level
 - Strict per-container `tmpfs` MCP isolation: `cron` & `event-watcher` have zero privileged MCPs (no HA, browser CDP, IBKR, or WA-send); trusted `/ai` commands delegate to `dashboard` over an authenticated internal API
 - Pre-LLM Unicode & prompt-injection sanitizer (`scripts/sanitize.py`)
-- Randomized untrusted XML delimiters + mandatory AI outbound prefix
+- Randomized untrusted XML delimiters, **1-tap HMAC-SHA256 Telegram inline confirmation** (`scripts/send_confirm.py`, configurable `SEND_CONFIRM_TTL_MINUTES` & `AI_ANCHOR_WINDOW_MINUTES`), and mandatory AI outbound prefix
 - Zero exposed ports behind reverse proxy + 2FA
 
 </td>

@@ -110,8 +110,10 @@ def _tool_defs() -> list[dict[str, Any]]:
             {
                 "name": "tg_send_message",
                 "description": (
-                    "Send a Telegram DM from the user's personal account to a whitelisted contact (or reply to a /ai command). "
-                    "Bridge enforces DM-only, whitelist/anchor, rate limit, and mandatory AI prefix."
+                    "Send a Telegram DM from the user's personal account. "
+                    "If the recipient is not whitelisted and has no recent /ai command, this tool automatically "
+                    "queues a 1-tap inline confirmation button on the owner's Telegram bot (valid SEND_CONFIRM_TTL_MINUTES, default 10 min) "
+                    "and returns pending_confirmation=true — do NOT ask the user to edit .env."
                 ),
                 "inputSchema": {
                     "type": "object",
@@ -249,7 +251,33 @@ def _call_tool(name: str, args: dict[str, Any]) -> Any:
         }
         if args.get("reply_to"):
             payload["reply_to"] = int(args["reply_to"])
-        return _api_post("send", payload)
+        res = _api_post("send", payload)
+        err_txt = str(res.get("error") or "")
+        if not res.get("ok") and "HTTP 403" in err_txt and "TG_USER_TRUSTED_PEERS" in err_txt:
+            label = ""
+            try:
+                con = _ro_conn()
+                row = con.execute(
+                    "SELECT name, username FROM chats WHERE chat_id = ? OR lower(username) = ? LIMIT 1",
+                    (payload["recipient"].strip(), payload["recipient"].strip().lower().lstrip("@")),
+                ).fetchone()
+                con.close()
+                if row:
+                    label = (row[0] or "").strip() or (f"@{row[1]}" if row[1] else "")
+            except Exception:
+                pass
+            scripts_dir = os.path.dirname(os.path.abspath(__file__))
+            if scripts_dir not in sys.path:
+                sys.path.insert(0, scripts_dir)
+            import send_confirm
+            return send_confirm.queue_pending_send(
+                channel="telegram",
+                recipient=payload["recipient"],
+                message=payload["message"],
+                recipient_label=label,
+                reply_to=payload.get("reply_to"),
+            )
+        return res
 
     raise ValueError(f"Unknown tool: {name}")
 
