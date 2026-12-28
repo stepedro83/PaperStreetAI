@@ -31,6 +31,8 @@ HOME = os.path.expanduser("~")
 HOMELAB_DIR = os.environ.get("HOMELAB_DIR", os.path.join(HOME, "agy-homelab"))
 WIKI_DIR = os.environ.get("WIKI_DIR", os.path.join(HOME, "knowledge-wiki"))
 WA_DB_PATH = os.environ.get("WA_DB_PATH", os.path.join(HOME, "whatsapp-store", "messages.db"))
+TG_USER_DB_PATH = os.environ.get("TG_USER_DB_PATH", os.path.join(HOME, "tg-user-store", "messages.db"))
+TG_USER_BRIDGE_URL = os.environ.get("TG_USER_BRIDGE_URL", "http://telegram-user-bridge:8085").rstrip("/")
 AGY_BIN = os.environ.get("AGY_BIN", os.path.join(HOME, ".local", "bin", "agy"))
 USER_EMAIL = os.environ.get("USER_EMAIL", "")
 HA_URL = os.environ.get("HA_URL", "").strip().rstrip("/")
@@ -391,7 +393,28 @@ def get_token_recap():
 
 
 _SEARXNG_CACHE = {"ts": 0.0, "status": "off"}
+_TG_USER_CACHE = {"ts": 0.0, "status": "off", "data": None}
 _EXTRA_SVCS_CACHE = {"ts": 0.0, "data": {}}
+
+
+def get_tg_user_health(force=False):
+    """Cached (20s) live health probe for agy-telegram-user-bridge (DM-only MTProto)."""
+    now = time.time()
+    if not force and now - _TG_USER_CACHE["ts"] < 20 and _TG_USER_CACHE["data"] is not None:
+        return _TG_USER_CACHE["status"], _TG_USER_CACHE["data"]
+    _TG_USER_CACHE["ts"] = now
+    try:
+        with urllib.request.urlopen(f"{TG_USER_BRIDGE_URL}/api/health", timeout=2) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        ok = bool(data.get("ok")) and bool(data.get("authenticated"))
+        _TG_USER_CACHE["status"] = True if ok else False
+        _TG_USER_CACHE["data"] = data
+        return _TG_USER_CACHE["status"], data
+    except Exception:
+        st = False if os.path.isfile(TG_USER_DB_PATH) else "off"
+        _TG_USER_CACHE["status"] = st
+        _TG_USER_CACHE["data"] = {}
+        return st, {}
 
 
 def get_extra_services_status():
@@ -964,6 +987,7 @@ def collect_auth_health(force=False):
             "items": [
                 {"id": "google", "name": "Google Workspace OAuth", "scope": "Gmail, Drive, Docs, Sheets, Calendar", "status": "ok", "summary": "OK · Demo mode", "detail": "Token auto-refresh active", "checked_at": ts, "fix": ""},
                 {"id": "telegram", "name": "Telegram Bridge", "scope": "Bot polling & 2-way chat sync", "status": "ok", "summary": "OK · Connected", "detail": "Whitelisted chat active", "checked_at": ts, "fix": ""},
+                {"id": "telegram_user", "name": "Telegram User Bridge (DM-Only)", "scope": "Personal DM SQLite (:ro) + /ai send", "status": "ok", "summary": "OK · DM-only (:ro)", "detail": "Groups/channels excluded · Trusted peers: 0", "checked_at": ts, "fix": ""},
                 {"id": "whatsapp", "name": "WhatsApp Bridge (R/O)", "scope": "Read-only SQLite mount", "status": "ok", "summary": "OK · Mounted :ro", "detail": "Zero write access to store", "checked_at": ts, "fix": ""},
                 {"id": "voice_bridge", "name": "Voice Bridge (SIP Voice + Gemini Live)", "scope": "Live phone calls & web voice", "status": "ok", "summary": "OK · Demo mode", "detail": "SIP: sip.example.com (REGISTERED)", "checked_at": ts, "fix": ""},
             ],
@@ -1108,6 +1132,53 @@ def collect_auth_health(force=False):
                 "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
                 "fix": "Check DNS / outbound connectivity to api.telegram.org.",
             })
+
+    # 2b. Telegram User Bridge (DM-Only MTProto)
+    tg_u_st, tg_u_data = get_tg_user_health(force=force)
+    if tg_u_st is True:
+        items.append({
+            "id": "telegram_user",
+            "name": "Telegram User Bridge (DM-Only)",
+            "scope": "Personal DM SQLite (:ro) + /ai send",
+            "status": "ok",
+            "summary": f"Authenticated ({tg_u_data.get('dm_chats', 0)} DMs, {tg_u_data.get('messages', 0):,} msgs)",
+            "detail": f"Send: {'on' if tg_u_data.get('send_enabled') else 'off'} · Trusted peers: {tg_u_data.get('trusted_peers_count', 0)} · Store (:ro)",
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "",
+        })
+    elif tg_u_data:
+        items.append({
+            "id": "telegram_user",
+            "name": "Telegram User Bridge (DM-Only)",
+            "scope": "Personal DM SQLite (:ro) + /ai send",
+            "status": "warn",
+            "summary": "Not authenticated yet (MTProto login pending)",
+            "detail": TG_USER_BRIDGE_URL,
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "Run ./scripts/setup-tg-user-auth.sh on host.",
+        })
+    elif tg_u_st == "off":
+        items.append({
+            "id": "telegram_user",
+            "name": "Telegram User Bridge (DM-Only)",
+            "scope": "Personal DM SQLite (:ro) + /ai send",
+            "status": "off",
+            "summary": "Not running / disabled",
+            "detail": TG_USER_BRIDGE_URL,
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "Start agy-telegram-user-bridge and run ./scripts/setup-tg-user-auth.sh if desired.",
+        })
+    else:
+        items.append({
+            "id": "telegram_user",
+            "name": "Telegram User Bridge (DM-Only)",
+            "scope": "Personal DM SQLite (:ro) + /ai send",
+            "status": "error",
+            "summary": "Bridge unreachable",
+            "detail": TG_USER_BRIDGE_URL,
+            "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
+            "fix": "Check agy-telegram-user-bridge container logs.",
+        })
 
     # 3. WhatsApp Bridge (Read-Only DB + session freshness)
     if os.path.isfile(WA_DB_PATH):
@@ -1427,6 +1498,7 @@ def collect_status():
                 "antigravity_cli": True,
                 "google_workspace": True,
                 "telegram_bridge": True,
+                "telegram_user": True,
                 "whatsapp_ro": True,
                 "brave_mcp": True,
                 "home_assistant": True,
@@ -1475,6 +1547,8 @@ def collect_status():
             "brave_ui_port": os.environ.get("BRAVE_UI_PORT", "3001"),
         }
 
+    tg_user_status, _ = get_tg_user_health()
+
     return {
         "timestamp": datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z"),
         "timezone": os.environ.get("TZ", "UTC"),
@@ -1482,6 +1556,7 @@ def collect_status():
             "antigravity_cli": agy_ok,
             "google_workspace": google_ok,
             "telegram_bridge": tg_ok,
+            "telegram_user": tg_user_status,
             "whatsapp_ro": wa_db_ok,
             "brave_mcp": brave_enabled,
             "home_assistant": get_ha_status(),
@@ -1533,7 +1608,7 @@ def get_service_log(service_name, max_lines=120):
     logs_dir = os.path.join(HOME, "state-logs")
     if service_name == "wiki":
         return read_tail(os.path.join(WIKI_DIR, "log.md"), max_lines=max_lines) or "(wiki log empty)"
-    if service_name in ("telegram-bridge", "agy-cron", "event-watcher", "whatsapp-bridge"):
+    if service_name in ("telegram-bridge", "telegram-user-bridge", "agy-cron", "event-watcher", "whatsapp-bridge"):
         return read_tail(os.path.join(logs_dir, f"{service_name}.log"), max_lines=max_lines) or f"(no logs yet for {service_name})"
     if service_name == "agy-cli":
         cli_log_dir = os.path.join(HOME, ".gemini", "antigravity-cli", "log")
@@ -2030,6 +2105,7 @@ HTML_PAGE = """<!DOCTYPE html>
         <h2 id="log-title">Service &amp; Activity Logs</h2>
         <div class="actions">
           <button onclick="selectLog('telegram-bridge')">Telegram Bridge</button>
+          <button onclick="selectLog('telegram-user-bridge')">Telegram User</button>
           <button onclick="selectLog('whatsapp-bridge')">WhatsApp Bridge</button>
           <button onclick="selectLog('agy-cron')">Cron</button>
           <button onclick="selectLog('event-watcher')">Event Watcher</button>
@@ -2355,6 +2431,7 @@ async function loadStatus() {
     '<span class="group-label">Services</span>' + [
       badge('Antigravity CLI', a.antigravity_cli, 'agy-cli'),
       badge('Telegram Bridge', a.telegram_bridge, 'telegram-bridge'),
+      badge('Telegram User', a.telegram_user, 'telegram-user-bridge'),
       badge('WhatsApp Bridge', a.whatsapp_ro, 'whatsapp-bridge'),
       badge('Cron', true, 'agy-cron'),
       badge(`Watcher (24h: ${d.watcher.triggers_24h})`, d.watcher.alive ? true : 'off', 'event-watcher'),
@@ -2366,6 +2443,7 @@ async function loadStatus() {
     '<span class="group-label">MCPs</span>' + [
       badge('Google Workspace', a.google_workspace),
       badge('WhatsApp R/O', a.whatsapp_ro),
+      badge('Telegram User R/O', a.telegram_user),
       badge('Brave DevTools', a.brave_mcp ? true : 'off'),
       badge('Home Assistant', a.home_assistant),
       badge('Web Search (SearXNG)', a.searxng),

@@ -40,7 +40,7 @@ Follow these steps:
    - Do I want the 30-second zero-credentials demo, the standalone Python package (`paperstreet-ai`), or the full Docker homelab stack?
    - Where should my Git-backed `knowledge-wiki` live?
    - Which LLM backend do I want to use (`ollama` / `openai-compat` local GPU, `agy`, `claude`, `codex`, or hybrid local+cloud with fallback)?
-   - Which optional integrations should be enabled (Telegram, Home Assistant, Gmail/Calendar/Drive, WhatsApp read-only, SearXNG web search, Wake-on-LAN GPU wake)?
+   - Which optional integrations should be enabled (Telegram Bot, Telegram User DM-only bridge, Home Assistant, Gmail/Calendar/Drive, WhatsApp read-only, SearXNG web search, Wake-on-LAN GPU wake)?
 2. Clone the repo (or install the package with `pip install --no-deps git+https://github.com/stepedro83/PaperStreetAI.git`).
 3. Create `.env` from `.env.example` with `chmod 600 .env`, filling in only the integrations I chose — NEVER print or commit secrets.
 4. Start the stack (or demo) and verify end-to-end health:
@@ -109,7 +109,7 @@ Follow these steps:
 <td width="50%">
 
 ### 🛡️ Defense-in-Depth Security
-- WhatsApp SQLite mounted **read-only (`:ro`)** at the kernel level
+- WhatsApp & Telegram User (DM-only MTProto) SQLite stores mounted **read-only (`:ro`)** at the kernel level
 - Strict per-container `tmpfs` MCP isolation: `cron` & `event-watcher` have zero privileged MCPs (no HA, browser CDP, IBKR, or WA-send); trusted `/ai` commands delegate to `dashboard` over an authenticated internal API
 - Pre-LLM Unicode & prompt-injection sanitizer (`scripts/sanitize.py`)
 - Randomized untrusted XML delimiters + mandatory AI outbound prefix
@@ -160,6 +160,7 @@ flowchart LR
     subgraph Data["Local Single Source of Truth"]
         Wiki["Git Markdown Wiki + Hybrid RAG"]
         WA["WhatsApp Bridge (:ro SQLite)"]
+        TGUser["Telegram User Bridge (:ro DM SQLite)"]
         Search["Self-Hosted SearXNG MCP"]
     end
 
@@ -179,6 +180,9 @@ flowchart LR
     WA -.->|":ro mount"| EW
     WA -.->|":ro mount"| Cron
     WA -.->|":ro mount"| Dash
+    TGUser -.->|":ro mount"| EW
+    TGUser -.->|":ro mount"| Cron
+    TGUser -.->|":ro mount"| Dash
 ```
 
 ---
@@ -222,6 +226,7 @@ Open **`http://127.0.0.1:8088`** → **Knowledge Base**.
 - [`operations-and-patching.md`](demo-wiki/wiki/concepts/operations-and-patching.md) — Day-2 ops, upgrades, safe patching, Git backups, local OCR backfill.
 - [`extending-and-plugins.md`](demo-wiki/wiki/concepts/extending-and-plugins.md) — Adding MCP servers, ingestion sources, 0-token cron jobs, and custom LLM providers.
 - [`contributing.md`](demo-wiki/wiki/concepts/contributing.md) — PR workflow, coding standards, zero-PII checklist, and tests.
+- **Optional DM-only Telegram User Bridge**: `telegram-user-bridge/`, `docker/telegram-user-bridge.Dockerfile`, `scripts/telegram_user_mcp.py`, `scripts/setup-tg-user-auth.sh`, and `event-watcher/sources/telegram_user.py` — isolated MTProto container keeping `session.session` RW-only inside the bridge while exposing personal DMs `:ro` to agents (groups/channels/bots excluded).
 - **Zero-token media & audio helpers**: `scripts/tidal_lidarr_sync.py` (syncs Music Assistant's Tidal library to Lidarr in `:ro` mode, zero Tidal OAuth) and unified Gemini TTS / STT (`telegram-bridge/tg_tts.py`).
 
 ---

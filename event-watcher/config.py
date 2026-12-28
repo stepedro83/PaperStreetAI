@@ -21,7 +21,7 @@ def _env_list(var_name, default_list):
 
 DEFAULT_CONFIG = {
     "mode": "ampia",
-    "enabled_sources": ["whatsapp", "gmail", "homeassistant", "frigate"],
+    "enabled_sources": ["whatsapp", "telegram_user", "gmail", "homeassistant", "frigate"],
     "ha_poll_seconds": 60,
     "ha_watch_entities": _env_list("HA_WATCH_ENTITIES", []),
     "frigate_poll_seconds": int(os.environ.get("FRIGATE_POLL_SECONDS", "10")),
@@ -55,6 +55,10 @@ DEFAULT_CONFIG = {
     "ignored_jids": _env_list("WA_IGNORED_JIDS", []),
     "wa_enable_send": os.environ.get("WA_ENABLE_SEND", "false").lower() == "true",
     "wa_trusted_jids": _env_list("WA_TRUSTED_JIDS", []),
+    "tg_user_db_path": os.environ.get("TG_USER_DB_PATH", "/home/agy/tg-user-store/messages.db"),
+    "tg_user_enable_send": os.environ.get("TG_USER_ENABLE_SEND", "false").lower() == "true",
+    "tg_user_trusted_peers": _env_list("TG_USER_TRUSTED_PEERS", []),
+    "tg_user_ignored_peers": _env_list("TG_USER_IGNORED_PEERS", []),
     "vip_senders": _env_list("VIP_SENDERS", []),
     "urgent_keywords": _env_list(
         "URGENT_KEYWORDS",

@@ -20,11 +20,13 @@ from config import CONFIG_DIR, STATE_PATH, can_trigger, load_config, load_state,
 from sources.frigate import FrigateSource
 from sources.gmail import GmailSource
 from sources.homeassistant import HomeAssistantSource
+from sources.telegram_user import TelegramUserSource
 from sources.whatsapp import WhatsAppSource
 from triggers import trigger_agy, trigger_dashboard_trusted
 
 SOURCE_REGISTRY = {
     "whatsapp": WhatsAppSource,
+    "telegram_user": TelegramUserSource,
     "gmail": GmailSource,
     "homeassistant": HomeAssistantSource,
     "frigate": FrigateSource,
@@ -32,7 +34,7 @@ SOURCE_REGISTRY = {
 
 
 def build_sources(cfg):
-    enabled = cfg.get("enabled_sources", ["whatsapp", "gmail", "homeassistant", "frigate"])
+    enabled = cfg.get("enabled_sources", ["whatsapp", "telegram_user", "gmail", "homeassistant", "frigate"])
     return [SOURCE_REGISTRY[name](cfg) for name in enabled if name in SOURCE_REGISTRY]
 
 
@@ -79,7 +81,12 @@ def main():
                     if dirty:
                         save_json(STATE_PATH, state)
                     for label, prompt in ready_events:
-                        is_user_cmd = label.startswith("WA:/ai:") or label.startswith("WA:/ai-contact:")
+                        is_user_cmd = (
+                            label.startswith("WA:/ai:")
+                            or label.startswith("WA:/ai-contact:")
+                            or label.startswith("TG:/ai:")
+                            or label.startswith("TG:/ai-contact:")
+                        )
                         is_frigate = label.startswith("Frigate:")
                         if not is_user_cmd and not is_frigate:
                             allowed, reason = can_trigger(state, cfg)
