@@ -18,6 +18,7 @@ paperstreet-backfill = "paperstreet.local_backfill:main"
 paperstreet-weave = "paperstreet.local_weave:main"
 paperstreet-searxng-mcp = "paperstreet.searxng_mcp:main"
 paperstreet-wol-relay = "paperstreet.wol_relay:main"
+paperstreet-llm-ctl = "paperstreet.local_llm_ctl:main"
 
 [tool.setuptools.packages.find]
 include = ["paperstreet*"]

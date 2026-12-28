@@ -32,7 +32,7 @@ cd "$WIKI_DIR"
 # Ensure local git identity exists
 if ! git config user.email >/dev/null 2>&1; then
   git config user.name "${GIT_USER_NAME:-PaperStreetAI Bot} ($HOST_SHORT)"
-  git config user.email "pedro@${HOST_SHORT}.local"
+  git config user.email "${GIT_USER_EMAIL:-paperstreet@${HOST_SHORT}.local}"
 fi
 
 LOCAL_CHANGED=0

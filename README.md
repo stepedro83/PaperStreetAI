@@ -203,6 +203,7 @@ pip install --no-deps git+https://github.com/stepedro83/PaperStreetAI.git
 | `paperstreet-weave` | Local LLM Knowledge Graph weaver (links entities, concepts & deadlines) |
 | `paperstreet-searxng-mcp` | Zero-dependency MCP stdio server for self-hosted SearXNG web search + SSRF-safe fetch |
 | `paperstreet-wol-relay` | Minimal host-network Wake-on-LAN HTTP micro-relay for Docker bridge containers |
+| `paperstreet-llm-ctl` | Checks health or wakes a local OpenAI-compatible GPU LLM server via `LLM_SERVER_ADDRESS` / Wake-on-LAN |
 
 ---
 

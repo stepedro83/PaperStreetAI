@@ -56,7 +56,15 @@ _HA_CACHE = {"ts": 0.0, "status": "off"}
 _KB_CACHE = {"ts": 0.0, "data": None, "fp": None}
 _STATUS_CACHE = {"ts": 0.0, "data": None, "refreshing": False}
 _STATUS_LOCK = threading.Lock()
-_VECNA_STATUS_CACHE = {"ts": 0.0, "data": None}
+_LOCAL_LLM_STATUS_CACHE = {"ts": 0.0, "data": None}
+
+
+def _import_local_llm_ctl():
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if repo_root not in sys.path:
+        sys.path.insert(0, repo_root)
+    from paperstreet import local_llm_ctl
+    return local_llm_ctl
 _WIKILINK_RE = re.compile(r"\[\[([^\[\]]+)\]\]")
 _BATCH_LOCK = threading.Lock()
 _BATCH_STATE = {
@@ -432,10 +440,13 @@ def get_extra_services_status():
     except Exception:
         pass
     try:
-        sys.path.insert(0, os.path.join(HOMELAB_DIR, "scripts"))
-        import vecna_ctl
-        cfg = vecna_ctl.load_routing()
-        st = vecna_ctl.check_online(str(cfg.get("vecna_host")), int(cfg.get("vecna_port")), timeout=1.2)
+        local_llm_ctl = _import_local_llm_ctl()
+        cfg = local_llm_ctl.load_routing()
+        st = local_llm_ctl.check_online(
+            str(cfg.get("llm_server_address") or ""),
+            int(cfg.get("llm_server_port") or 8080),
+            timeout=1.2,
+        )
         res["local_llm"] = bool(st.get("online"))
     except Exception:
         pass
@@ -2146,8 +2157,8 @@ HTML_PAGE = """<!DOCTYPE html>
       <div class="panel-hdr">
         <h2 style="margin:0;">🧠 LLM Routing &amp; Local GPU LLM</h2>
         <div class="actions" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <span id="vecna-status-badge" class="badge"><span class="dot off"></span>Checking…</span>
-          <button onclick="wakeVecnaNow()" id="vecna-wake-btn" style="padding:5px 10px;font-size:.76rem;">⚡ Wake GPU (WoL)</button>
+          <span id="local-llm-status-badge" class="badge"><span class="dot off"></span>Checking…</span>
+          <button onclick="wakeLocalLlmNow()" id="local-llm-wake-btn" style="padding:5px 10px;font-size:.76rem;">⚡ Wake GPU (WoL)</button>
           <button onclick="loadLLMRouting()" style="padding:5px 10px;font-size:.76rem;">Refresh</button>
         </div>
       </div>
@@ -2191,7 +2202,7 @@ HTML_PAGE = """<!DOCTYPE html>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px;">
         <label style="font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;">
           <input type="checkbox" id="llm-wol-enabled" />
-          Enable Wake-on-LAN fallback if Local GPU is asleep (MAC <code style="color:var(--accent);">aa:bb:cc:dd:ee:ff</code>)
+          Enable Wake-on-LAN fallback if Local GPU is asleep (MAC <code id="llm-wol-mac" style="color:var(--accent);">not configured</code>)
         </label>
         <div style="display:flex;gap:8px;align-items:center;">
           <span id="llm-save-msg" style="font-size:.76rem;color:var(--muted);"></span>
@@ -2305,18 +2316,20 @@ async function loadLLMRouting() {
     const d = await r.json();
     const cfg = d.config || {};
     window._llmRoutingCfg = cfg;
-    const st = d.vecna || {};
+    const st = d.local_llm || {};
     const am = document.getElementById('llm-agents-mode');
     const bm = document.getElementById('llm-backfill-mode');
     const lm = document.getElementById('llm-local-model');
     const sm = document.getElementById('llm-suspend-min');
     const wol = document.getElementById('llm-wol-enabled');
+    const macEl = document.getElementById('llm-wol-mac');
     if (am) am.value = cfg.agents_mode || 'cloud';
     if (bm) bm.value = cfg.backfill_mode || 'auto';
     if (lm) lm.value = cfg.local_model || 'inkling-2-mini-gsq-rco-iq3_s';
     if (sm) sm.value = String(cfg.auto_suspend_minutes ?? 25);
     if (wol) wol.checked = cfg.wol_enabled !== false;
-    const badge = document.getElementById('vecna-status-badge');
+    if (macEl) macEl.textContent = cfg.llm_server_mac || 'not configured';
+    const badge = document.getElementById('local-llm-status-badge');
     if (badge) {
       if (st.online) {
         const m = (st.models || [])[0] || 'ready';
@@ -2361,13 +2374,13 @@ async function saveLLMRouting() {
   }
 }
 
-async function wakeVecnaNow() {
-  const btn = document.getElementById('vecna-wake-btn');
-  const badge = document.getElementById('vecna-status-badge');
+async function wakeLocalLlmNow() {
+  const btn = document.getElementById('local-llm-wake-btn');
+  const badge = document.getElementById('local-llm-status-badge');
   if (btn) { btn.disabled = true; btn.textContent = 'Sending WoL…'; }
   if (badge) badge.innerHTML = `<span class="dot warn"></span>Waking…`;
   try {
-    await fetch('/api/vecna-wake', { method: 'POST' });
+    await fetch('/api/local-llm-wake', { method: 'POST' });
     setTimeout(() => { loadLLMRouting(); }, 5000);
   } catch (e) {}
   finally {
@@ -4149,29 +4162,32 @@ class Handler(http.server.BaseHTTPRequestHandler):
                         "local_model": "inkling-2-mini-gsq-rco-iq3_s",
                         "wol_enabled": True,
                         "auto_suspend_minutes": 25,
-                        "vecna_host": "10.0.0.42",
-                        "vecna_port": 8080,
-                        "vecna_mac": "aa:bb:cc:dd:ee:ff",
+                        "llm_server_address": "10.0.0.42",
+                        "llm_server_port": 8080,
+                        "llm_server_mac": "aa:bb:cc:dd:ee:ff",
                     },
-                    "vecna": {"online": True, "models": ["inkling-2-mini-128k"]},
+                    "local_llm": {"online": True, "models": ["inkling-2-mini-128k"]},
                 }, ensure_ascii=False).encode("utf-8")
                 self._send(200, "application/json; charset=utf-8", body)
                 return
             try:
-                sys.path.insert(0, os.path.join(HOMELAB_DIR, "scripts"))
-                import vecna_ctl
-                cfg = vecna_ctl.load_routing()
+                local_llm_ctl = _import_local_llm_ctl()
+                cfg = local_llm_ctl.load_routing()
                 now_v = time.time()
-                if _VECNA_STATUS_CACHE["data"] is not None and (now_v - _VECNA_STATUS_CACHE["ts"] < 10):
-                    st = _VECNA_STATUS_CACHE["data"]
+                if _LOCAL_LLM_STATUS_CACHE["data"] is not None and (now_v - _LOCAL_LLM_STATUS_CACHE["ts"] < 10):
+                    st = _LOCAL_LLM_STATUS_CACHE["data"]
                 else:
-                    st = vecna_ctl.check_online(str(cfg.get("vecna_host")), int(cfg.get("vecna_port")), timeout=1.2)
-                    _VECNA_STATUS_CACHE["data"] = st
-                    _VECNA_STATUS_CACHE["ts"] = now_v
-                body = json.dumps({"ok": True, "config": cfg, "vecna": st}, ensure_ascii=False).encode("utf-8")
+                    st = local_llm_ctl.check_online(
+                        str(cfg.get("llm_server_address") or ""),
+                        int(cfg.get("llm_server_port") or 8080),
+                        timeout=1.2,
+                    )
+                    _LOCAL_LLM_STATUS_CACHE["data"] = st
+                    _LOCAL_LLM_STATUS_CACHE["ts"] = now_v
+                body = json.dumps({"ok": True, "config": cfg, "local_llm": st}, ensure_ascii=False).encode("utf-8")
                 self._send(200, "application/json; charset=utf-8", body)
             except Exception as exc:
-                self._send(200, "application/json; charset=utf-8", json.dumps({"ok": False, "config": {}, "vecna": {"online": False}, "error": str(exc)}).encode("utf-8"))
+                self._send(200, "application/json; charset=utf-8", json.dumps({"ok": False, "config": {}, "local_llm": {"online": False}, "error": str(exc)}).encode("utf-8"))
         elif self.path.startswith("/api/mobile/events"):
             if not _check_mobile_auth(self.headers):
                 self._send(401, "application/json; charset=utf-8", b'{"ok":false,"error":"Unauthorized"}')
@@ -4388,22 +4404,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._send(200, "application/json; charset=utf-8", json.dumps({"ok": True, "config": data}).encode("utf-8"))
                 return
             try:
-                sys.path.insert(0, os.path.join(HOMELAB_DIR, "scripts"))
-                import vecna_ctl
-                cfg = vecna_ctl.save_routing(data)
+                local_llm_ctl = _import_local_llm_ctl()
+                cfg = local_llm_ctl.save_routing(data)
                 self._send(200, "application/json; charset=utf-8", json.dumps({"ok": True, "config": cfg}).encode("utf-8"))
             except Exception as exc:
                 self._send(503, "application/json; charset=utf-8", json.dumps({"ok": False, "error": str(exc)}).encode("utf-8"))
-        elif self.path.startswith("/api/vecna-wake"):
+        elif self.path.startswith("/api/local-llm-wake"):
             if DEMO_MODE:
                 self._send(200, "application/json; charset=utf-8", json.dumps({"ok": True, "mac": "aa:bb:cc:dd:ee:ff"}).encode("utf-8"))
                 return
             try:
-                sys.path.insert(0, os.path.join(HOMELAB_DIR, "scripts"))
-                import vecna_ctl
-                cfg = vecna_ctl.load_routing()
-                sent = vecna_ctl.send_wol(str(cfg.get("vecna_mac") or vecna_ctl.DEFAULT_MAC))
-                self._send(200, "application/json; charset=utf-8", json.dumps({"ok": sent, "mac": cfg.get("vecna_mac")}).encode("utf-8"))
+                local_llm_ctl = _import_local_llm_ctl()
+                cfg = local_llm_ctl.load_routing()
+                mac = str(cfg.get("llm_server_mac") or local_llm_ctl.DEFAULT_MAC)
+                sent = local_llm_ctl.send_wol(mac)
+                self._send(200, "application/json; charset=utf-8", json.dumps({"ok": sent, "mac": mac}).encode("utf-8"))
             except Exception as exc:
                 self._send(503, "application/json; charset=utf-8", json.dumps({"ok": False, "error": str(exc)}).encode("utf-8"))
         elif self.path.startswith("/api/mobile/voice") or self.path.startswith("/api/web/voice"):
