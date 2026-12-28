@@ -35,6 +35,12 @@ RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 # Install uv / uvx for Python MCP servers (google-workspace, whatsapp-mcp)
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
+# Install local PaperStreetAI core library & CLIs (zero external deps)
+COPY pyproject.toml /tmp/paperstreet-pkg/pyproject.toml
+COPY paperstreet/ /tmp/paperstreet-pkg/paperstreet/
+RUN uv pip install --system --break-system-packages --no-deps /tmp/paperstreet-pkg \
+    && rm -rf /tmp/paperstreet-pkg
+
 # Install supercronic for clean container-native cron scheduling (logs to stdout)
 RUN ARCH="${TARGETARCH:-amd64}" \
     && curl -fsSL "https://github.com/aptible/supercronic/releases/download/${SUPERCRONIC_VERSION}/supercronic-linux-${ARCH}" \
@@ -47,6 +53,7 @@ RUN useradd -m -u 1000 -s /bin/bash agy \
                 /home/agy/.gemini /home/agy/.google_workspace_mcp \
                 /home/agy/.config/agy-telegram /home/agy/.config/agy-watcher \
                 /home/agy/knowledge-wiki /home/agy/whatsapp-store \
+                /home/agy/tg-user-store /home/agy/state-logs \
     && chown -R agy:agy /home/agy
 
 COPY docker/entrypoint.sh /usr/local/bin/agy-entrypoint.sh

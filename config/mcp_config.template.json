@@ -1,0 +1,36 @@
+{
+  "mcpServers": {
+    "google-workspace": {
+      "command": "${UVX_BIN}",
+      "args": [
+        "workspace-mcp",
+        "--single-user",
+        "--tools",
+        "drive",
+        "sheets",
+        "docs",
+        "gmail",
+        "calendar"
+      ],
+      "env": {
+        "GOOGLE_OAUTH_CLIENT_ID": "${GOOGLE_OAUTH_CLIENT_ID}",
+        "GOOGLE_OAUTH_CLIENT_SECRET": "${GOOGLE_OAUTH_CLIENT_SECRET}",
+        "OAUTHLIB_INSECURE_TRANSPORT": "1"
+      }
+    },
+    "whatsapp": {
+      "command": "${HOMELAB_DIR}/whatsapp-mcp/whatsapp-mcp-server/.venv/bin/python",
+      "args": [
+        "${HOMELAB_DIR}/whatsapp-mcp/whatsapp-mcp-server/main.py"
+      ],
+      "env": {
+        "WA_DB_PATH": "${WA_DB_PATH}",
+        "WA_API_URL": "${WA_API_URL}",
+        "WA_ENABLE_SEND": "${WA_ENABLE_SEND}",
+        "HOMELAB_DIR": "${HOMELAB_DIR}",
+        "TELEGRAM_CONFIG_DIR": "${TELEGRAM_CONFIG_DIR}",
+        "SEND_CONFIRM_TTL_MINUTES": "${SEND_CONFIRM_TTL_MINUTES}"
+      }
+    }
+  }
+}

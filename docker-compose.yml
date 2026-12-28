@@ -1,0 +1,269 @@
+# =============================================================================
+# PaperStreetAI — Full Self-Hosted Homelab Docker Compose Stack
+# =============================================================================
+# Core stack (always starts):
+#   docker compose up -d --build
+#
+# Optional profiles (enable any subset you want):
+#   --profile telegram       Bidirectional Telegram bot + 1-tap send confirm
+#   --profile telegram-user  DM-only personal Telegram user bridge (MTProto)
+#   --profile whatsapp       Read-only / whitelisted WhatsApp bridge (Go)
+#   --profile watcher        Zero-token Event Watcher (WA / TG / Gmail / HA)
+#   --profile wol            Host-network Wake-on-LAN relay for local GPU LLM
+#
+# Example (full stack):
+#   docker compose --profile telegram --profile telegram-user \
+#     --profile whatsapp --profile watcher --profile wol up -d --build
+#
+# For the 30-second zero-credential demo, use:
+#   docker compose -f docker-compose.demo.yml up --build
+# =============================================================================
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-agy-common: &agy-common
+  build:
+    context: .
+    dockerfile: docker/agy-runtime.Dockerfile
+  image: paperstreet-ai/runtime:latest
+  restart: unless-stopped
+  logging: *default-logging
+  networks:
+    - agy-net
+  env_file:
+    - .env
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+services:
+  # --- Core: Self-hosted SearXNG web search (internal agy-net only) ---
+  searxng:
+    image: searxng/searxng:latest
+    container_name: paperstreet-searxng
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - agy-net
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-paperstreet-local-search-key-change-me}
+    volumes:
+      - ./config/searxng/settings.yml:/etc/searxng/settings.yml:ro
+
+  # --- Core: Web Dashboard, Canvas Knowledge Graph & Trusted API ---
+  dashboard:
+    <<: *agy-common
+    container_name: paperstreet-dashboard
+    environment:
+      TZ: ${TIMEZONE:-UTC}
+      WIKI_DIR: /home/agy/knowledge-wiki
+      WA_DB_PATH: /home/agy/whatsapp-store/messages.db
+      TG_USER_DB_PATH: /home/agy/tg-user-store/messages.db
+      TG_USER_BRIDGE_URL: http://telegram-user-bridge:8085
+      SEARXNG_URL: http://searxng:8080
+      NOTIFY_SCRIPT: /home/agy/agy-homelab/telegram-bridge/notify.py
+      TELEGRAM_CONFIG_DIR: /home/agy/.config/agy-telegram
+      WATCHER_CONFIG_DIR: /home/agy/.config/agy-watcher
+      ALLOW_HA_MCP: ${ALLOW_HA_MCP:-false}
+      ALLOW_BRAVE_MCP: ${ALLOW_BRAVE_MCP:-false}
+      ALLOW_IBKR_MCP: ${ALLOW_IBKR_MCP:-false}
+      WA_ENABLE_SEND: ${WA_ENABLE_SEND:-false}
+      TG_USER_ENABLE_SEND: ${TG_USER_ENABLE_SEND:-false}
+      SEND_CONFIRM_SECRET: ""
+      SEND_CONFIRM_TTL_MINUTES: ${SEND_CONFIRM_TTL_MINUTES:-10}
+      MOBILE_API_TOKEN: ${MOBILE_API_TOKEN:-}
+      SERVICE_NAME: dashboard
+    volumes:
+      - ${WIKI_DIR:-./demo-wiki}:/home/agy/knowledge-wiki
+      - ./state/whatsapp:/home/agy/whatsapp-store:ro
+      - ./state/telegram-user:/home/agy/tg-user-store:ro
+      - ./state/agy:/home/agy/.gemini
+      - ./state/google:/home/agy/.google_workspace_mcp
+      - ./state/telegram:/home/agy/.config/agy-telegram
+      - ./state/watcher:/home/agy/.config/agy-watcher
+      - ./state/logs:/home/agy/state-logs
+    ports:
+      - "${DASHBOARD_BIND:-127.0.0.1}:${DASHBOARD_PORT:-8088}:8088"
+    command: ["python3", "/home/agy/agy-homelab/dashboard/server.py"]
+
+  # --- Core: Isolated Supercronic worker (NO privileged MCPs, NO send, NO signing secret) ---
+  agy-cron:
+    <<: *agy-common
+    container_name: paperstreet-cron
+    environment:
+      TZ: ${TIMEZONE:-UTC}
+      WIKI_DIR: /home/agy/knowledge-wiki
+      WA_DB_PATH: /home/agy/whatsapp-store/messages.db
+      TG_USER_DB_PATH: /home/agy/tg-user-store/messages.db
+      SEARXNG_URL: http://searxng:8080
+      NOTIFY_SCRIPT: /home/agy/agy-homelab/telegram-bridge/notify.py
+      TELEGRAM_CONFIG_DIR: /home/agy/.config/agy-telegram
+      WATCHER_CONFIG_DIR: /home/agy/.config/agy-watcher
+      ALLOW_HA_MCP: "false"
+      ALLOW_BRAVE_MCP: "false"
+      ALLOW_IBKR_MCP: "false"
+      WA_ENABLE_SEND: "false"
+      TG_USER_ENABLE_SEND: "false"
+      SEND_CONFIRM_SECRET: ""
+      SERVICE_NAME: agy-cron
+    volumes:
+      - ${WIKI_DIR:-./demo-wiki}:/home/agy/knowledge-wiki
+      - ./state/whatsapp:/home/agy/whatsapp-store:ro
+      - ./state/telegram-user:/home/agy/tg-user-store:ro
+      - ./state/agy:/home/agy/.gemini
+      - ./state/google:/home/agy/.google_workspace_mcp
+      - ./state/telegram:/home/agy/.config/agy-telegram
+      - ./state/watcher:/home/agy/.config/agy-watcher
+      - ./state/logs:/home/agy/state-logs
+    command: ["/usr/local/bin/supercronic", "/home/agy/agy-homelab/docker/crontab"]
+
+  # --- Optional (--profile telegram): Bot chat + 1-tap send confirmation handler ---
+  telegram-bridge:
+    <<: *agy-common
+    container_name: paperstreet-telegram-bridge
+    profiles: ["telegram"]
+    environment:
+      TZ: ${TIMEZONE:-UTC}
+      WIKI_DIR: /home/agy/knowledge-wiki
+      WA_DB_PATH: /home/agy/whatsapp-store/messages.db
+      TG_USER_DB_PATH: /home/agy/tg-user-store/messages.db
+      TG_USER_BRIDGE_URL: http://telegram-user-bridge:8085
+      WA_API_URL: http://whatsapp-bridge:8080/api
+      SEARXNG_URL: http://searxng:8080
+      NOTIFY_SCRIPT: /home/agy/agy-homelab/telegram-bridge/notify.py
+      TELEGRAM_CONFIG_DIR: /home/agy/.config/agy-telegram
+      WATCHER_CONFIG_DIR: /home/agy/.config/agy-watcher
+      ALLOW_HA_MCP: ${ALLOW_HA_MCP:-false}
+      ALLOW_BRAVE_MCP: ${ALLOW_BRAVE_MCP:-false}
+      ALLOW_IBKR_MCP: ${ALLOW_IBKR_MCP:-false}
+      WA_ENABLE_SEND: ${WA_ENABLE_SEND:-false}
+      TG_USER_ENABLE_SEND: ${TG_USER_ENABLE_SEND:-false}
+      SEND_CONFIRM_SECRET: ${SEND_CONFIRM_SECRET:-}
+      SEND_CONFIRM_TTL_MINUTES: ${SEND_CONFIRM_TTL_MINUTES:-10}
+      SERVICE_NAME: telegram-bridge
+    volumes:
+      - ${WIKI_DIR:-./demo-wiki}:/home/agy/knowledge-wiki
+      - ./state/whatsapp:/home/agy/whatsapp-store:ro
+      - ./state/telegram-user:/home/agy/tg-user-store:ro
+      - ./state/agy:/home/agy/.gemini
+      - ./state/google:/home/agy/.google_workspace_mcp
+      - ./state/telegram:/home/agy/.config/agy-telegram
+      - ./state/watcher:/home/agy/.config/agy-watcher
+      - ./state/logs:/home/agy/state-logs
+    command: ["python3", "/home/agy/agy-homelab/telegram-bridge/telegram_bridge.py"]
+
+  # --- Optional (--profile telegram-user): Isolated DM-only MTProto bridge (sole RW owner) ---
+  telegram-user-bridge:
+    build:
+      context: .
+      dockerfile: docker/telegram-user-bridge.Dockerfile
+    image: paperstreet-ai/telegram-user-bridge:latest
+    container_name: paperstreet-telegram-user-bridge
+    profiles: ["telegram-user"]
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - agy-net
+    env_file:
+      - .env
+    environment:
+      TZ: ${TIMEZONE:-UTC}
+      TG_USER_API_BIND: "0.0.0.0"
+      TG_USER_API_PORT: "8085"
+      TG_USER_ENABLE_SEND: ${TG_USER_ENABLE_SEND:-false}
+      TG_USER_TRUSTED_PEERS: ${TG_USER_TRUSTED_PEERS:-}
+      TG_USER_MAX_SENDS_PER_HOUR: ${TG_USER_MAX_SENDS_PER_HOUR:-10}
+      TG_USER_BACKFILL_LIMIT: ${TG_USER_BACKFILL_LIMIT:-50}
+      TG_USER_AI_PREFIX: ${TG_USER_AI_PREFIX:-🤖 [AI Assistant]:}
+      SEND_CONFIRM_SECRET: ${SEND_CONFIRM_SECRET:-}
+      SEND_CONFIRM_TTL_MINUTES: ${SEND_CONFIRM_TTL_MINUTES:-10}
+      AI_ANCHOR_WINDOW_MINUTES: ${AI_ANCHOR_WINDOW_MINUTES:-30}
+    volumes:
+      - ./state/telegram-user:/app/store
+      - ./state/logs:/app/logs
+    command: ["sh", "-c", "mkdir -p /app/logs && python3 -u /app/bridge.py 2>&1 | tee -a /app/logs/telegram-user-bridge.log"]
+
+  # --- Optional (--profile whatsapp): Isolated Go WhatsApp bridge (sole RW owner) ---
+  whatsapp-bridge:
+    build:
+      context: .
+      dockerfile: docker/whatsapp-bridge.Dockerfile
+    image: paperstreet-ai/whatsapp-bridge:latest
+    container_name: paperstreet-whatsapp-bridge
+    profiles: ["whatsapp"]
+    restart: unless-stopped
+    logging: *default-logging
+    networks:
+      - agy-net
+    environment:
+      TZ: ${TIMEZONE:-UTC}
+      WA_API_BIND: "0.0.0.0"
+      WA_ENABLE_SEND: ${WA_ENABLE_SEND:-false}
+      WA_TRUSTED_JIDS: ${WA_TRUSTED_JIDS:-}
+      WA_MAX_SENDS_PER_HOUR: ${WA_MAX_SENDS_PER_HOUR:-10}
+      WA_AI_PREFIX: ${WA_AI_PREFIX:-🤖 [AI Assistant]:}
+      SEND_CONFIRM_SECRET: ${SEND_CONFIRM_SECRET:-}
+      SEND_CONFIRM_TTL_MINUTES: ${SEND_CONFIRM_TTL_MINUTES:-10}
+      AI_ANCHOR_WINDOW_MINUTES: ${AI_ANCHOR_WINDOW_MINUTES:-30}
+    volumes:
+      - ./state/whatsapp:/app/store
+      - ./state/logs:/app/logs
+    command: ["sh", "-c", "mkdir -p /app/logs && /app/whatsapp-bridge 2>&1 | tee -a /app/logs/whatsapp-bridge.log"]
+    stdin_open: true
+    tty: true
+
+  # --- Optional (--profile watcher): Isolated Event Watcher (delegates trusted /ai to dashboard) ---
+  event-watcher:
+    <<: *agy-common
+    container_name: paperstreet-event-watcher
+    profiles: ["watcher"]
+    environment:
+      TZ: ${TIMEZONE:-UTC}
+      WIKI_DIR: /home/agy/knowledge-wiki
+      WA_DB_PATH: /home/agy/whatsapp-store/messages.db
+      TG_USER_DB_PATH: /home/agy/tg-user-store/messages.db
+      SEARXNG_URL: http://searxng:8080
+      NOTIFY_SCRIPT: /home/agy/agy-homelab/telegram-bridge/notify.py
+      TELEGRAM_CONFIG_DIR: /home/agy/.config/agy-telegram
+      WATCHER_CONFIG_DIR: /home/agy/.config/agy-watcher
+      ALLOW_HA_MCP: "false"
+      ALLOW_BRAVE_MCP: "false"
+      ALLOW_IBKR_MCP: "false"
+      WA_ENABLE_SEND: "false"
+      TG_USER_ENABLE_SEND: "false"
+      SEND_CONFIRM_SECRET: ""
+      DASHBOARD_INTERNAL_URL: http://dashboard:8088
+      MOBILE_API_TOKEN: ${MOBILE_API_TOKEN:-}
+      SERVICE_NAME: event-watcher
+    volumes:
+      - ${WIKI_DIR:-./demo-wiki}:/home/agy/knowledge-wiki
+      - ./state/whatsapp:/home/agy/whatsapp-store:ro
+      - ./state/telegram-user:/home/agy/tg-user-store:ro
+      - ./state/agy:/home/agy/.gemini
+      - ./state/google:/home/agy/.google_workspace_mcp
+      - ./state/telegram:/home/agy/.config/agy-telegram
+      - ./state/watcher:/home/agy/.config/agy-watcher
+      - ./state/logs:/home/agy/state-logs
+    command: ["python3", "/home/agy/agy-homelab/event-watcher/event_watcher.py"]
+
+  # --- Optional (--profile wol): Host-network Wake-on-LAN HTTP relay for local GPU LLM ---
+  wol-relay:
+    image: paperstreet-ai/runtime:latest
+    container_name: paperstreet-wol-relay
+    profiles: ["wol"]
+    restart: unless-stopped
+    logging: *default-logging
+    network_mode: host
+    environment:
+      WOL_RELAY_BIND: ${WOL_RELAY_BIND:-172.18.0.1}
+      WOL_RELAY_PORT: ${WOL_RELAY_PORT:-8197}
+      WOL_BROADCAST_IPS: ${LLM_SERVER_BROADCAST_IPS:-255.255.255.255}
+      WOL_ALLOWED_MACS: ${LLM_SERVER_MAC:-}
+    entrypoint: ["paperstreet-wol-relay"]
+
+networks:
+  agy-net:
+    driver: bridge

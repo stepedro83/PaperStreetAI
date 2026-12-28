@@ -10,7 +10,7 @@ Pure Python stdlib core • Hybrid Local GPU ↔ Cloud LLM routing • Hardened 
 [![License: MIT](https://img.shields.io/badge/License-MIT-f472b6.svg?style=flat-square)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-fb7185.svg?style=flat-square)](pyproject.toml)
 [![Zero PyPI Deps](https://img.shields.io/badge/Core%20Dependencies-0%20(stdlib)-34d399.svg?style=flat-square)](pyproject.toml)
-[![Docker Compose](https://img.shields.io/badge/Deploy-Docker%20Compose-38bdf8.svg?style=flat-square)](docker-compose.demo.yml)
+[![Docker Compose](https://img.shields.io/badge/Deploy-Docker%20Compose-38bdf8.svg?style=flat-square)](docker-compose.yml)
 
 </div>
 
@@ -204,6 +204,22 @@ pip install --no-deps git+https://github.com/stepedro83/PaperStreetAI.git
 | `paperstreet-searxng-mcp` | Zero-dependency MCP stdio server for self-hosted SearXNG web search + SSRF-safe fetch |
 | `paperstreet-wol-relay` | Minimal host-network Wake-on-LAN HTTP micro-relay for Docker bridge containers |
 | `paperstreet-llm-ctl` | Checks health or wakes a local OpenAI-compatible GPU LLM server via `LLM_SERVER_ADDRESS` / Wake-on-LAN |
+
+---
+
+## 🐳 Full Docker Homelab Stack
+
+`docker-compose.yml` ships ready to run with zero missing files — core services start immediately, and optional integrations toggle cleanly via profiles:
+
+```bash
+cp .env.example .env && chmod 600 .env
+# Core stack (Dashboard + Supercronic + SearXNG)
+docker compose up -d --build
+
+# Or enable optional profiles (pick any subset)
+docker compose --profile telegram --profile telegram-user \
+  --profile whatsapp --profile watcher --profile wol up -d --build
+```
 
 ---
 
