@@ -4,8 +4,8 @@
 
 ### *First rule of self-hosting: your private data never leaves Paper Street.*
 
-**A security-first, zero-token-first Personal AI Homelab & Compiled LLM Knowledge Graph.**  
-Pure Python stdlib core • Hybrid Local GPU ↔ Cloud LLM routing • Hardened Docker stack • Installable as a library.
+**Everything you know — remembered, updated, and acted on privately, for life and work.**  
+Self-updating personal AI memory • Gmail, Drive, WhatsApp, Telegram, GitHub, Home Assistant, Frigate &amp; `*arr` • Pure Python stdlib core • Hybrid GPU ↔ Cloud.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-f472b6.svg?style=flat-square)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-fb7185.svg?style=flat-square)](pyproject.toml)
