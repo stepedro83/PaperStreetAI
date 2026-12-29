@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prompt-injection sanitization & untrusted-data framing helpers for agy-homelab.
+"""Prompt-injection sanitization & untrusted-data framing helpers for paperstreet-ai.
 
 Used by cron_preflight.py and event_watcher.py before passing any external text
 (WhatsApp messages, Gmail headers/snippets) to an LLM:

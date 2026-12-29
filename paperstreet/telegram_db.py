@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import sqlite3
 
-DEFAULT_TG_USER_DB = os.environ.get("TG_USER_DB_PATH", "/home/agy/tg-user-store/messages.db")
+DEFAULT_TG_USER_DB = os.environ.get("TG_USER_DB_PATH", "/home/paperstreet/tg-user-store/messages.db")
 
 
 def fetch_chat_messages(chat_id: str, limit: int = 200, db_path: str | None = None) -> list[dict]:

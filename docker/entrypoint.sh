@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Unified container entrypoint for agy-runtime services (cron, telegram-bridge, event-watcher).
+# Unified container entrypoint for paperstreet-runtime services (cron, telegram-bridge, event-watcher).
 # Auto-renders MCP & Telegram configs from .env and links user skills from $WIKI_DIR/skills/.
 set -euo pipefail
 
-HOME_DIR="${HOME:-/home/agy}"
-HOMELAB_DIR="${HOMELAB_DIR:-${HOME_DIR}/agy-homelab}"
+HOME_DIR="${HOME:-/home/paperstreet}"
+HOMELAB_DIR="${HOMELAB_DIR:-${HOME_DIR}/app}"
 WIKI_DIR="${WIKI_DIR:-${HOME_DIR}/knowledge-wiki}"
 GEMINI_CONFIG_DIR="${HOME_DIR}/.gemini/config"
-TELEGRAM_CONFIG_DIR="${TELEGRAM_CONFIG_DIR:-${HOME_DIR}/.config/agy-telegram}"
-WATCHER_CONFIG_DIR="${WATCHER_CONFIG_DIR:-${HOME_DIR}/.config/agy-watcher}"
+TELEGRAM_CONFIG_DIR="${TELEGRAM_CONFIG_DIR:-${HOME_DIR}/.config/paperstreet-telegram}"
+WATCHER_CONFIG_DIR="${WATCHER_CONFIG_DIR:-${HOME_DIR}/.config/paperstreet-watcher}"
 
 mkdir -p "${GEMINI_CONFIG_DIR}" "${TELEGRAM_CONFIG_DIR}" "${WATCHER_CONFIG_DIR}" "${HOME_DIR}/.agents/skills"
 chmod 700 "${GEMINI_CONFIG_DIR}" "${TELEGRAM_CONFIG_DIR}" "${WATCHER_CONFIG_DIR}"
@@ -28,10 +28,10 @@ if [[ -f "${HOMELAB_DIR}/config/mcp_config.template.json" ]]; then
     > "${GEMINI_CONFIG_DIR}/mcp_config.json"
 
   # Optionally inject brave-devtools MCP ONLY if BOTH ENABLE_BRAVE_MCP=true AND ALLOW_BRAVE_MCP=true
-  # (agy-cron and agy-event-watcher set ALLOW_BRAVE_MCP=false for prompt-injection isolation)
+  # (paperstreet-cron and paperstreet-event-watcher set ALLOW_BRAVE_MCP=false for prompt-injection isolation)
   if [[ "${ENABLE_BRAVE_MCP:-false}" == "true" && "${ALLOW_BRAVE_MCP:-false}" == "true" ]]; then
     CHROME_MCP_BIN="$(command -v chrome-devtools-mcp || echo "${NPX_BIN}")"
-    BRAVE_WRAPPER="${HOME}/.local/bin/agy-brave-mcp"
+    BRAVE_WRAPPER="${HOME}/.local/bin/paperstreet-brave-mcp"
     mkdir -p "${HOME}/.local/bin"
     cat > "${BRAVE_WRAPPER}" <<WRAP
 #!/usr/bin/env bash
@@ -60,7 +60,7 @@ PY
   fi
 
   # Optionally inject Home Assistant native MCP ONLY if ALLOW_HA_MCP=true AND HA_URL/HA_TOKEN are set
-  # (STRICTLY disabled on agy-cron and agy-event-watcher so untrusted emails/WhatsApp can NEVER touch HA)
+  # (STRICTLY disabled on paperstreet-cron and paperstreet-event-watcher so untrusted emails/WhatsApp can NEVER touch HA)
   if [[ "${ALLOW_HA_MCP:-false}" == "true" && -n "${HA_URL:-}" && -n "${HA_TOKEN:-}" && "${HA_TOKEN}" != "CHANGE_ME" ]]; then
     HA_MCP_URL="${HA_URL%/}/api/mcp"
     python3 - "${GEMINI_CONFIG_DIR}/mcp_config.json" "${HA_MCP_URL}" "${HA_TOKEN}" <<'PY'
@@ -78,7 +78,7 @@ PY
 
   # Optionally inject Interactive Brokers Hosted MCP (read-only) ONLY on trusted interactive services
   # (telegram-bridge, dashboard) when ALLOW_IBKR_MCP=true AND ./state/ibkr/tokens.json is mounted.
-  IBKR_TOKEN_FILE="${IBKR_TOKEN_PATH:-${HOME_DIR}/.config/agy-ibkr/tokens.json}"
+  IBKR_TOKEN_FILE="${IBKR_TOKEN_PATH:-${HOME_DIR}/.config/paperstreet-ibkr/tokens.json}"
   if [[ "${ALLOW_IBKR_MCP:-false}" == "true" && -f "${IBKR_TOKEN_FILE}" ]]; then
     python3 - "${GEMINI_CONFIG_DIR}/mcp_config.json" "${HOMELAB_DIR}/scripts/ibkr_mcp_bridge.py" "${IBKR_TOKEN_FILE}" <<'PY'
 import json, sys
@@ -112,7 +112,7 @@ PY
   # Inject DM-only Telegram User MCP (write tool tg_send_message ONLY if TG_USER_ENABLE_SEND=true)
   TG_USER_MCP_SCRIPT="${HOMELAB_DIR}/scripts/telegram_user_mcp.py"
   if [[ "${ALLOW_TG_USER_MCP:-true}" == "true" && -f "${TG_USER_MCP_SCRIPT}" ]]; then
-    python3 - "${GEMINI_CONFIG_DIR}/mcp_config.json" "${TG_USER_MCP_SCRIPT}" "${TG_USER_DB_PATH:-/home/agy/tg-user-store/messages.db}" "${TG_USER_API_URL:-http://telegram-user-bridge:8085/api}" "${TG_USER_ENABLE_SEND:-false}" "${TELEGRAM_CONFIG_DIR}" "${SEND_CONFIRM_TTL_MINUTES:-10}" <<'PY'
+    python3 - "${GEMINI_CONFIG_DIR}/mcp_config.json" "${TG_USER_MCP_SCRIPT}" "${TG_USER_DB_PATH:-/home/paperstreet/tg-user-store/messages.db}" "${TG_USER_API_URL:-http://telegram-user-bridge:8085/api}" "${TG_USER_ENABLE_SEND:-false}" "${TELEGRAM_CONFIG_DIR}" "${SEND_CONFIRM_TTL_MINUTES:-10}" <<'PY'
 import json, sys
 path, script_path, db_path, api_url, enable_send, tg_cfg_dir, ttl_min = sys.argv[1:8]
 cfg = json.load(open(path, "r", encoding="utf-8"))
@@ -154,7 +154,7 @@ if [[ -d "${WIKI_DIR}/skills" ]]; then
   done
 fi
 
-# 4. Tee container logs to /home/agy/state-logs/<SERVICE_NAME>.log for the Web Dashboard
+# 4. Tee container logs to /home/paperstreet/state-logs/<SERVICE_NAME>.log for the Web Dashboard
 if [[ -n "${SERVICE_NAME:-}" && -d "${HOME_DIR}/state-logs" ]]; then
   LOG_FILE="${HOME_DIR}/state-logs/${SERVICE_NAME}.log"
   # Keep log file bounded on restart (~200KB max)

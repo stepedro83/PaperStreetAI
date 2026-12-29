@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Interactive one-time setup for agy-telegram-user-bridge (DM-only MTProto via Telethon).
+# Interactive one-time setup for paperstreet-telegram-user-bridge (DM-only MTProto via Telethon).
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -41,6 +41,6 @@ docker compose --profile telegram-user run --rm -it telegram-user-bridge python3
 
 echo ""
 echo "Restarting telegram-user-bridge + runtime services..."
-docker compose --profile telegram-user --profile telegram --profile watcher up -d telegram-user-bridge dashboard telegram-bridge event-watcher agy-cron
+docker compose --profile telegram-user --profile telegram --profile watcher up -d telegram-user-bridge dashboard telegram-bridge event-watcher cron
 sleep 4
 docker exec paperstreet-dashboard python3 -c "import urllib.request; print(urllib.request.urlopen('http://telegram-user-bridge:8085/api/health', timeout=5).read().decode())"

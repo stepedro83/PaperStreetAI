@@ -24,9 +24,9 @@ import secrets
 import subprocess
 import sys
 
-HOMELAB_DIR = os.environ.get("HOMELAB_DIR", "/home/agy/agy-homelab")
-WIKI_DIR = os.environ.get("WIKI_DIR", "/home/agy/knowledge-wiki")
-AGY_BIN = os.environ.get("AGY_BIN", "/home/agy/.local/bin/agy")
+HOMELAB_DIR = os.environ.get("HOMELAB_DIR", "/home/paperstreet/app")
+WIKI_DIR = os.environ.get("WIKI_DIR", "/home/paperstreet/knowledge-wiki")
+AGY_BIN = os.environ.get("AGY_BIN", "/home/paperstreet/.local/bin/agy")
 AGY_MODEL = os.environ.get("AGY_CRON_MODEL", "").strip()
 CRON_SETTINGS = '{"permissions":{"allow":["mcp(*)"]}}'
 

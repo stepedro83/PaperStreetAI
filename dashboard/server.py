@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lightweight, zero-dependency Web Dashboard for agy-homelab.
+"""Lightweight, zero-dependency Web Dashboard for paperstreet-ai.
 
 Strictly read-only: NEVER exposes secrets, tokens, or credentials.
 Serves a modern dark-mode UI on http://127.0.0.1:8088 (configurable via env)
@@ -28,7 +28,7 @@ import urllib.parse
 import urllib.request
 
 HOME = os.path.expanduser("~")
-HOMELAB_DIR = os.environ.get("HOMELAB_DIR", os.path.join(HOME, "agy-homelab"))
+HOMELAB_DIR = os.environ.get("HOMELAB_DIR", os.path.join(HOME, "app"))
 WIKI_DIR = os.environ.get("WIKI_DIR", os.path.join(HOME, "knowledge-wiki"))
 WA_DB_PATH = os.environ.get("WA_DB_PATH", os.path.join(HOME, "whatsapp-store", "messages.db"))
 TG_USER_DB_PATH = os.environ.get("TG_USER_DB_PATH", os.path.join(HOME, "tg-user-store", "messages.db"))
@@ -41,12 +41,12 @@ PORT = int(os.environ.get("DASHBOARD_PORT", "8088"))
 DEMO_MODE = os.environ.get("DEMO_MODE", "").lower() in ("1", "true", "yes")
 MOBILE_API_TOKEN = os.environ.get("MOBILE_API_TOKEN", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-TELEGRAM_CONFIG_DIR = os.environ.get("TELEGRAM_CONFIG_DIR", os.path.join(HOME, ".config", "agy-telegram"))
+TELEGRAM_CONFIG_DIR = os.environ.get("TELEGRAM_CONFIG_DIR", os.path.join(HOME, ".config", "paperstreet-telegram"))
 MOBILE_CHAT_PATH = os.path.join(TELEGRAM_CONFIG_DIR, "mobile_chat.json")
 MOBILE_AUDIO_DIR = os.path.join(TELEGRAM_CONFIG_DIR, "mobile_audio")
 MOBILE_INBOX_DIR = os.path.join(TELEGRAM_CONFIG_DIR, "inbox")
-MOBILE_APK_PATH = os.path.join(TELEGRAM_CONFIG_DIR, "agy-android.apk")
-MOBILE_APK_META_PATH = os.path.join(TELEGRAM_CONFIG_DIR, "agy-android-version.json")
+MOBILE_APK_PATH = os.path.join(TELEGRAM_CONFIG_DIR, "paperstreet-android.apk")
+MOBILE_APK_META_PATH = os.path.join(TELEGRAM_CONFIG_DIR, "paperstreet-android-version.json")
 _MOBILE_CHAT_LOCK = threading.Lock()
 _MOBILE_AUDIO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,40}$")
 _MOBILE_ALLOWED_EXTS = {"m4a", "ogg", "wav", "mp3", "webm"}
@@ -311,10 +311,10 @@ def _run_mobile_turn(user_text="", audio_path=None, want_tts=False, reset=False,
         conv_id = None if reset else get_shared_conversation_id()
         hints = (
             "[Context: PaperStreetAI (Web / Mobile / Telegram 2-way synced). Reply clearly and concisely. "
-            "You have full access to Knowledge Wiki (`/home/agy/agy-homelab/scripts/wiki_rag.py`), Gmail, Calendar, Drive, WhatsApp, Home Assistant, "
-            "Media Stack Radarr/Sonarr/Lidarr (`/home/agy/agy-homelab/scripts/media_ctl.py`), "
-            "Frigate Vision Library (`/home/agy/agy-homelab/scripts/vision_library.py`), "
-            "`/home/agy/agy-homelab/scripts/torrent_ctl.py`, and phone calls `/home/agy/agy-homelab/scripts/voice_call.py`.]"
+            "You have full access to Knowledge Wiki (`/home/paperstreet/app/scripts/wiki_rag.py`), Gmail, Calendar, Drive, WhatsApp, Home Assistant, "
+            "Media Stack Radarr/Sonarr/Lidarr (`/home/paperstreet/app/scripts/media_ctl.py`), "
+            "Frigate Vision Library (`/home/paperstreet/app/scripts/vision_library.py`), "
+            "`/home/paperstreet/app/scripts/torrent_ctl.py`, and phone calls `/home/paperstreet/app/scripts/voice_call.py`.]"
         )
         if audio_path:
             prompt = (
@@ -419,7 +419,7 @@ _EXTRA_SVCS_CACHE = {"ts": 0.0, "data": {}}
 
 
 def get_tg_user_health(force=False):
-    """Cached (20s) live health probe for agy-telegram-user-bridge (DM-only MTProto)."""
+    """Cached (20s) live health probe for paperstreet-telegram-user-bridge (DM-only MTProto)."""
     now = time.time()
     if not force and now - _TG_USER_CACHE["ts"] < 20 and _TG_USER_CACHE["data"] is not None:
         return _TG_USER_CACHE["status"], _TG_USER_CACHE["data"]
@@ -446,7 +446,7 @@ def get_extra_services_status():
     _EXTRA_SVCS_CACHE["ts"] = now
     res = {"sip_voice": False, "local_llm": False, "cups_printer": False, "ibkr_mcp": False}
     try:
-        with urllib.request.urlopen("http://agy-voice-bridge:8090/health", timeout=2) as resp:
+        with urllib.request.urlopen("http://voice-bridge:8090/health", timeout=2) as resp:
             vd = json.loads(resp.read().decode("utf-8"))
         sip = vd.get("sip") or {}
         res["sip_voice"] = bool(sip.get("enabled") and sip.get("registered"))
@@ -464,18 +464,18 @@ def get_extra_services_status():
     except Exception:
         pass
     try:
-        with socket.create_connection(("agy-cups", 631), timeout=1.5):
+        with socket.create_connection(("cups", 631), timeout=1.5):
             res["cups_printer"] = True
     except Exception:
         pass
-    tok_path = os.path.join(HOME, ".config", "agy-ibkr", "tokens.json")
+    tok_path = os.path.join(HOME, ".config", "paperstreet-ibkr", "tokens.json")
     res["ibkr_mcp"] = os.path.isfile(tok_path) and os.path.getsize(tok_path) > 50
     _EXTRA_SVCS_CACHE["data"] = res
     return res
 
 
 def get_searxng_status():
-    """Return True if internal SearXNG responds on agy-net (cached 20s, zero external query)."""
+    """Return True if internal SearXNG responds on paperstreet-net (cached 20s, zero external query)."""
     now = time.time()
     if now - _SEARXNG_CACHE["ts"] < 20:
         return _SEARXNG_CACHE["status"]
@@ -510,7 +510,7 @@ def get_ha_status():
 
 
 def _brave_ctl_req(path, method="GET"):
-    """Talk to the lightweight agy-brave-ctl sidecar (no docker.sock in dashboard)."""
+    """Talk to the lightweight paperstreet-brave-ctl sidecar (no docker.sock in dashboard)."""
     ctl_url = os.environ.get("BRAVE_CTL_URL", "http://brave-ctl:8099").rstrip("/")
     try:
         data = b"" if method == "POST" else None
@@ -1100,7 +1100,7 @@ def collect_auth_health(force=False):
                     "summary": f"Network probe failed ({type(exc).__name__})",
                     "detail": f"Account: {USER_EMAIL} · Refresh token present",
                     "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
-                    "fix": "Check outbound internet / DNS from agy-dashboard.",
+                    "fix": "Check outbound internet / DNS from paperstreet-dashboard.",
                 })
         else:
             items.append({
@@ -1115,7 +1115,7 @@ def collect_auth_health(force=False):
             })
 
     # 2. Telegram Bot
-    tg_cfg = load_json(os.path.join(os.environ.get("TELEGRAM_CONFIG_DIR", os.path.join(HOME, ".config", "agy-telegram")), "config.json"), {})
+    tg_cfg = load_json(os.path.join(os.environ.get("TELEGRAM_CONFIG_DIR", os.path.join(HOME, ".config", "paperstreet-telegram")), "config.json"), {})
     tg_tok = tg_cfg.get("bot_token") or ""
     tg_chat = tg_cfg.get("allowed_chat_id")
     if not tg_tok or not tg_chat:
@@ -1190,7 +1190,7 @@ def collect_auth_health(force=False):
             "summary": "Not running / disabled",
             "detail": TG_USER_BRIDGE_URL,
             "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
-            "fix": "Start agy-telegram-user-bridge and run ./scripts/setup-tg-user-auth.sh if desired.",
+            "fix": "Start paperstreet-telegram-user-bridge and run ./scripts/setup-tg-user-auth.sh if desired.",
         })
     else:
         items.append({
@@ -1201,7 +1201,7 @@ def collect_auth_health(force=False):
             "summary": "Bridge unreachable",
             "detail": TG_USER_BRIDGE_URL,
             "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
-            "fix": "Check agy-telegram-user-bridge container logs.",
+            "fix": "Check paperstreet-telegram-user-bridge container logs.",
         })
 
     # 3. WhatsApp Bridge (Read-Only DB + session freshness)
@@ -1222,7 +1222,7 @@ def collect_auth_health(force=False):
             "summary": f"Active ({wa_counts.get('messages', 0):,} msgs, {wa_counts.get('chats', 0)} chats)" if wa_status == "ok" else "DB looks stale (>24h since last write)",
             "detail": f"Last DB update: {_iso_age_label(wa_mtime)}",
             "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
-            "fix": "" if wa_status == "ok" else "Check agy-whatsapp-bridge logs (QR session may be logged out).",
+            "fix": "" if wa_status == "ok" else "Check paperstreet-whatsapp-bridge logs (QR session may be logged out).",
         })
     else:
         items.append({
@@ -1233,7 +1233,7 @@ def collect_auth_health(force=False):
             "summary": "messages.db not found",
             "detail": WA_DB_PATH,
             "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
-            "fix": "Start agy-whatsapp-bridge and scan the WhatsApp QR code.",
+            "fix": "Start paperstreet-whatsapp-bridge and scan the WhatsApp QR code.",
         })
 
     # 4. Antigravity CLI (agy)
@@ -1272,12 +1272,12 @@ def collect_auth_health(force=False):
             "summary": "Connected (HTTP 200 /api/)" if ha_st is True else "Unreachable or token rejected",
             "detail": HA_URL,
             "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
-            "fix": "" if ha_st is True else "Verify agy-homeassistant is up and HA_TOKEN is valid.",
+            "fix": "" if ha_st is True else "Verify paperstreet-homeassistant is up and HA_TOKEN is valid.",
         })
 
     # 6. Voice Bridge (SIP Voice + Gemini Live)
     try:
-        with urllib.request.urlopen("http://agy-voice-bridge:8090/health", timeout=3) as resp:
+        with urllib.request.urlopen("http://voice-bridge:8090/health", timeout=3) as resp:
             vd = json.loads(resp.read().decode("utf-8"))
         g_ok = bool(vd.get("gemini_configured"))
         sip = vd.get("sip") or {}
@@ -1293,7 +1293,7 @@ def collect_auth_health(force=False):
             "summary": f"OK · {vd.get('model', '-')}" if ok else ("Gemini API key missing" if not g_ok else f"SIP: {sip_label}"),
             "detail": f"SIP: {sip_label} · Allowed callers: {vd.get('allowed_callers_count', 0)}",
             "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
-            "fix": "" if ok else "Check GEMINI_API_KEY and SIP_* settings in .env / agy-voice-bridge logs.",
+            "fix": "" if ok else "Check GEMINI_API_KEY and SIP_* settings in .env / voice-bridge logs.",
         })
     except Exception:
         items.append({
@@ -1302,13 +1302,13 @@ def collect_auth_health(force=False):
             "scope": "Live phone calls & web voice",
             "status": "warn",
             "summary": "Health endpoint unreachable",
-            "detail": "http://agy-voice-bridge:8090/health",
+            "detail": "http://voice-bridge:8090/health",
             "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
-            "fix": "Verify agy-voice-bridge container is running on agy-net.",
+            "fix": "Verify voice-bridge container is running on paperstreet-net.",
         })
 
     # 7. Event Watcher Heartbeat
-    w_dir = os.environ.get("WATCHER_CONFIG_DIR", os.path.join(HOME, ".config", "agy-watcher"))
+    w_dir = os.environ.get("WATCHER_CONFIG_DIR", os.path.join(HOME, ".config", "paperstreet-watcher"))
     hb_path = os.path.join(w_dir, "heartbeat")
     if os.path.isfile(hb_path):
         hb_age = now - os.path.getmtime(hb_path)
@@ -1320,7 +1320,7 @@ def collect_auth_health(force=False):
             "summary": "Heartbeat healthy" if hb_age < 90 else f"Heartbeat stale ({int(hb_age)}s ago)",
             "detail": f"Last beat: {_iso_age_label(os.path.getmtime(hb_path))}",
             "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
-            "fix": "" if hb_age < 90 else "Inspect agy-event-watcher logs and restart container.",
+            "fix": "" if hb_age < 90 else "Inspect paperstreet-event-watcher logs and restart container.",
         })
     else:
         items.append({
@@ -1331,11 +1331,11 @@ def collect_auth_health(force=False):
             "summary": "Heartbeat file missing",
             "detail": hb_path,
             "checked_at": datetime.datetime.now().strftime("%H:%M:%S"),
-            "fix": "Start agy-event-watcher container.",
+            "fix": "Start paperstreet-event-watcher container.",
         })
 
     # 8. IBKR Read-Only MCP token file (NEVER reads/rotates secret value)
-    ibkr_tok_path = os.path.join(HOME, "agy-homelab", "state", "ibkr", "tokens.json")
+    ibkr_tok_path = os.path.join(HOME, "app", "state", "ibkr", "tokens.json")
     if not os.path.isfile(ibkr_tok_path):
         items.append({
             "id": "ibkr",
@@ -1444,7 +1444,7 @@ def collect_status():
     )
     google_cred = os.path.join(HOME, ".google_workspace_mcp", "credentials", f"{USER_EMAIL}.json")
     google_ok = bool(USER_EMAIL) and os.path.isfile(google_cred)
-    tg_cfg = load_json(os.path.join(os.environ.get("TELEGRAM_CONFIG_DIR", os.path.join(HOME, ".config", "agy-telegram")), "config.json"), {})
+    tg_cfg = load_json(os.path.join(os.environ.get("TELEGRAM_CONFIG_DIR", os.path.join(HOME, ".config", "paperstreet-telegram")), "config.json"), {})
     tg_ok = bool(tg_cfg.get("bot_token")) and bool(tg_cfg.get("allowed_chat_id"))
     wa_db_ok = os.path.isfile(WA_DB_PATH)
     brave_enabled = os.environ.get("ENABLE_BRAVE_MCP", "false").lower() == "true"
@@ -1495,7 +1495,7 @@ def collect_status():
         tm_pending = tg_db["chats"]
 
     # Watcher heartbeat & trigger stats
-    w_dir = os.environ.get("WATCHER_CONFIG_DIR", os.path.join(HOME, ".config", "agy-watcher"))
+    w_dir = os.environ.get("WATCHER_CONFIG_DIR", os.path.join(HOME, ".config", "paperstreet-watcher"))
     w_state = load_json(os.path.join(w_dir, "state.json"), {})
     hb_path = os.path.join(w_dir, "heartbeat")
     now_ts = datetime.datetime.now().timestamp()
@@ -1658,7 +1658,7 @@ def get_service_log(service_name, max_lines=120):
     logs_dir = os.path.join(HOME, "state-logs")
     if service_name == "wiki":
         return read_tail(os.path.join(WIKI_DIR, "log.md"), max_lines=max_lines) or "(wiki log empty)"
-    if service_name in ("telegram-bridge", "telegram-user-bridge", "agy-cron", "event-watcher", "whatsapp-bridge"):
+    if service_name in ("telegram-bridge", "telegram-user-bridge", "cron", "agy-cron", "event-watcher", "whatsapp-bridge"):
         return read_tail(os.path.join(logs_dir, f"{service_name}.log"), max_lines=max_lines) or f"(no logs yet for {service_name})"
     if service_name == "agy-cli":
         cli_log_dir = os.path.join(HOME, ".gemini", "antigravity-cli", "log")
@@ -1849,20 +1849,20 @@ HTML_PAGE = """<!DOCTYPE html>
   /* Overview AGY Chat (App replica) */
   .overview-split { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: start; }
   @media (max-width: 920px) { .overview-split { grid-template-columns: 1fr; } }
-  .agy-chat-card { display: flex; flex-direction: column; height: 64vh; min-height: 420px; max-height: 760px; padding: 0; overflow: hidden; }
-  .agy-chat-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 15px; border-bottom: 1px solid var(--border); background: #0f172a; }
-  .agy-chat-msgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 9px; background: #0b1120; }
-  .agy-bubble { max-width: 84%; padding: 10px 13px; border-radius: 14px; font-size: 0.86rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
-  .agy-bubble.user { align-self: flex-end; background: #1d4ed8; color: #fff; border-bottom-right-radius: 4px; }
-  .agy-bubble.assistant { align-self: flex-start; background: #1e293b; color: #f1f5f9; border: 1px solid var(--border); border-bottom-left-radius: 4px; }
-  .agy-chat-status { font-size: 0.75rem; color: #fde68a; background: #1f2937; padding: 6px 14px; display: none; }
-  .agy-chat-input { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--border); background: #111827; }
-  .agy-chat-input input { flex: 1; background: #0b1120; color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 10px 15px; font-size: 0.88rem; outline: none; }
-  .agy-chat-input input:focus { border-color: #38bdf8; }
-  .agy-circle-btn { width: 42px; height: 42px; border-radius: 50%; border: none; color: #fff; font-size: 1.05rem; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; }
-  .agy-circle-btn.send { background: #0284c7; }
-  .agy-circle-btn.mic { background: #7c3aed; }
-  .agy-circle-btn.rec { background: #dc2626; }
+  .ps-chat-card { display: flex; flex-direction: column; height: 64vh; min-height: 420px; max-height: 760px; padding: 0; overflow: hidden; }
+  .ps-chat-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 15px; border-bottom: 1px solid var(--border); background: #0f172a; }
+  .ps-chat-msgs { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 9px; background: #0b1120; }
+  .ps-bubble { max-width: 84%; padding: 10px 13px; border-radius: 14px; font-size: 0.86rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+  .ps-bubble.user { align-self: flex-end; background: #1d4ed8; color: #fff; border-bottom-right-radius: 4px; }
+  .ps-bubble.assistant { align-self: flex-start; background: #1e293b; color: #f1f5f9; border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .ps-chat-status { font-size: 0.75rem; color: #fde68a; background: #1f2937; padding: 6px 14px; display: none; }
+  .ps-chat-input { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--border); background: #111827; }
+  .ps-chat-input input { flex: 1; background: #0b1120; color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 10px 15px; font-size: 0.88rem; outline: none; }
+  .ps-chat-input input:focus { border-color: #38bdf8; }
+  .ps-circle-btn { width: 42px; height: 42px; border-radius: 50%; border: none; color: #fff; font-size: 1.05rem; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; padding: 0; }
+  .ps-circle-btn.send { background: #0284c7; }
+  .ps-circle-btn.mic { background: #7c3aed; }
+  .ps-circle-btn.rec { background: #dc2626; }
   .kb-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 0.8rem; color: #cbd5e1; border: 1px solid transparent; }
   .kb-item:hover { background: #131c2e; }
   .kb-item.active { background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.4); color: #fff; }
@@ -1965,8 +1965,8 @@ HTML_PAGE = """<!DOCTYPE html>
   <section id="pane-overview" class="tab-pane active">
     <div class="overview-split">
       <div style="display:flex;flex-direction:column;gap:12px;">
-        <div class="card agy-chat-card" style="margin-bottom:0;">
-          <div class="agy-chat-hdr">
+        <div class="card ps-chat-card" style="margin-bottom:0;">
+          <div class="ps-chat-hdr">
             <div style="display:flex;align-items:center;gap:8px;">
               <span style="font-size:1.1rem;">🫧</span>
               <h2 style="margin:0;">Marla</h2>
@@ -1974,18 +1974,18 @@ HTML_PAGE = """<!DOCTYPE html>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               <label style="font-size:.74rem;color:var(--muted);display:flex;align-items:center;gap:4px;cursor:pointer;" title="Auto voice reply (TTS)">
-                <input type="checkbox" id="agy-chat-tts" /> TTS
+                <input type="checkbox" id="ps-chat-tts" /> TTS
               </label>
-              <button onclick="resetAgyWebChat()" style="padding:4px 9px;font-size:.73rem;" title="Start a new chat session">↺ Reset</button>
+              <button onclick="resetPsWebChat()" style="padding:4px 9px;font-size:.73rem;" title="Start a new chat session">↺ Reset</button>
             </div>
           </div>
-          <div id="agy-chat-status" class="agy-chat-status"></div>
-          <div id="agy-chat-msgs" class="agy-chat-msgs">
+          <div id="ps-chat-status" class="ps-chat-status"></div>
+          <div id="ps-chat-msgs" class="ps-chat-msgs">
             <div style="color:var(--muted);font-size:.82rem;text-align:center;padding:24px 0;">Loading conversation…</div>
           </div>
-          <div class="agy-chat-input">
-            <input id="agy-chat-in" type="text" placeholder="Parla con Marla…" autocomplete="off" oninput="updateAgyActionBtn()" onkeydown="if(event.key==='Enter')sendAgyWebChat()" />
-            <button id="agy-chat-action" class="agy-circle-btn mic" onclick="onAgyActionClick()" title="Send / Voice">🎤</button>
+          <div class="ps-chat-input">
+            <input id="ps-chat-in" type="text" placeholder="Parla con Marla…" autocomplete="off" oninput="updatePsActionBtn()" onkeydown="if(event.key==='Enter')sendPsWebChat()" />
+            <button id="ps-chat-action" class="ps-circle-btn mic" onclick="onPsActionClick()" title="Send / Voice">🎤</button>
           </div>
         </div>
 
@@ -2166,7 +2166,7 @@ HTML_PAGE = """<!DOCTYPE html>
           <button onclick="selectLog('telegram-bridge')">Telegram Bridge</button>
           <button onclick="selectLog('telegram-user-bridge')">Telegram User</button>
           <button onclick="selectLog('whatsapp-bridge')">WhatsApp Bridge</button>
-          <button onclick="selectLog('agy-cron')">Cron</button>
+          <button onclick="selectLog('cron')">Cron</button>
           <button onclick="selectLog('event-watcher')">Event Watcher</button>
           <button onclick="selectLog('agy-cli')">Antigravity CLI</button>
           <button onclick="selectLog('wiki')">Wiki log.md</button>
@@ -2346,7 +2346,7 @@ function badge(label, state, logSvc) {
 function switchTab(name) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === `pane-${name}`));
-  localStorage.setItem('agy_active_tab', name);
+  localStorage.setItem('paperstreet_active_tab', name);
   if (name === 'browser') {
     const iframe = document.getElementById('brave-iframe');
     if ((!iframe.src || iframe.src === 'about:blank') && window._braveHttpUrl) {
@@ -2502,7 +2502,7 @@ async function loadStatus() {
       badge('Telegram Bridge', a.telegram_bridge, 'telegram-bridge'),
       badge('Telegram User', a.telegram_user, 'telegram-user-bridge'),
       badge('WhatsApp Bridge', a.whatsapp_ro, 'whatsapp-bridge'),
-      badge('Cron', true, 'agy-cron'),
+      badge('Cron', true, 'cron'),
       badge(`Watcher (24h: ${d.watcher.triggers_24h})`, d.watcher.alive ? true : 'off', 'event-watcher'),
       badge('SIP Voice', a.sip_voice),
       badge('Local GPU LLM', a.local_llm),
@@ -2529,7 +2529,7 @@ async function loadStatus() {
     document.getElementById('brave-link').href = window._braveHttpUrl;
     document.getElementById('tab-browser-btn').style.display = 'inline-block';
     refreshBraveState();
-    if (localStorage.getItem('agy_active_tab') === 'browser') {
+    if (localStorage.getItem('paperstreet_active_tab') === 'browser') {
       const iframe = document.getElementById('brave-iframe');
       if (!iframe.src || iframe.src === 'about:blank') iframe.src = window._braveHttpUrl;
     }
@@ -2694,7 +2694,7 @@ function closeLedLog() {
 
 async function selectLog(svc) {
   window._activeLog = svc;
-  localStorage.setItem('agy_active_log', svc);
+  localStorage.setItem('paperstreet_active_log', svc);
   document.getElementById('log-title').textContent = `Logs: ${svc}`;
   await loadServiceLog(svc);
 }
@@ -3721,7 +3721,7 @@ const qsNote = qsParams.get('note');
 const hashTab = (window.location.hash || '').replace(/^#/, '');
 const savedTab = (qsTab && document.getElementById(`pane-${qsTab}`))
   ? qsTab
-  : ((hashTab && document.getElementById(`pane-${hashTab}`)) ? hashTab : localStorage.getItem('agy_active_tab'));
+  : ((hashTab && document.getElementById(`pane-${hashTab}`)) ? hashTab : localStorage.getItem('paperstreet_active_tab'));
 if (savedTab && document.getElementById(`pane-${savedTab}`)) {
   switchTab(savedTab);
 }
@@ -3729,8 +3729,8 @@ window.addEventListener('hashchange', () => {
   const h = (window.location.hash || '').replace(/^#/, '');
   if (h && document.getElementById(`pane-${h}`)) switchTab(h);
 });
-// --- AGY Web Chat (Replica of Android App, synced via /api/web/*) ---
-const AGY_CHAT = { msgs: [], busy: false, rec: null, chunks: [], audioEl: null };
+// --- PaperStreetAI Web Chat (Replica of Android App, synced via /api/web/*) ---
+const PS_CHAT = { msgs: [], busy: false, rec: null, chunks: [], audioEl: null };
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -3738,7 +3738,7 @@ if ('serviceWorker' in navigator) {
 
 loadLLMRouting();
 loadStatus();
-loadAgyChatHistory();
+loadPsChatHistory();
 loadAuthHealth(false);
 const qsMode = qsParams.get('mode');
 if (qsMode === 'graph') {
@@ -3748,95 +3748,95 @@ if (qsMode === 'graph') {
 }
 setInterval(loadStatus, 30000);
 setInterval(() => loadAuthHealth(false), 60000);
-setInterval(() => { if (!AGY_CHAT.busy && !AGY_CHAT.rec) loadAgyChatHistory(true); }, 10000);
+setInterval(() => { if (!PS_CHAT.busy && !PS_CHAT.rec) loadPsChatHistory(true); }, 10000);
 
-function setAgyChatStatus(txt) {
-  const el = document.getElementById('agy-chat-status');
+function setPsChatStatus(txt) {
+  const el = document.getElementById('ps-chat-status');
   if (!el) return;
   if (txt) { el.textContent = txt; el.style.display = 'block'; }
   else { el.style.display = 'none'; }
 }
 
-function updateAgyActionBtn() {
-  const btn = document.getElementById('agy-chat-action');
-  const inp = document.getElementById('agy-chat-in');
+function updatePsActionBtn() {
+  const btn = document.getElementById('ps-chat-action');
+  const inp = document.getElementById('ps-chat-in');
   if (!btn || !inp) return;
-  if (AGY_CHAT.rec) {
-    btn.className = 'agy-circle-btn rec';
+  if (PS_CHAT.rec) {
+    btn.className = 'ps-circle-btn rec';
     btn.textContent = '⏹';
   } else if (inp.value.trim()) {
-    btn.className = 'agy-circle-btn send';
+    btn.className = 'ps-circle-btn send';
     btn.textContent = '➤';
   } else {
-    btn.className = 'agy-circle-btn mic';
+    btn.className = 'ps-circle-btn mic';
     btn.textContent = '🎤';
   }
 }
 
-function renderAgyChat() {
-  const box = document.getElementById('agy-chat-msgs');
+function renderPsChat() {
+  const box = document.getElementById('ps-chat-msgs');
   if (!box) return;
-  if (!AGY_CHAT.msgs.length) {
+  if (!PS_CHAT.msgs.length) {
     box.innerHTML = '<div style="color:var(--muted);font-size:.82rem;text-align:center;padding:24px 0;">Type a message or tap the microphone to chat with PaperStreetAI.</div>';
     return;
   }
-  box.innerHTML = AGY_CHAT.msgs.map(m => {
+  box.innerHTML = PS_CHAT.msgs.map(m => {
     const cls = m.role === 'user' ? 'user' : 'assistant';
     const aid = m.audio_id && m.audio_id !== 'null' ? m.audio_id : null;
     const srcBadge = m.source === 'telegram' ? '<div style="font-size:.66rem;opacity:.7;margin-bottom:2px;">✈️ Telegram</div>' : '';
     const playBtn = aid
-      ? `<div style="margin-top:6px;"><button onclick="playAgyWebAudio(${JSON.stringify(aid).replace(/"/g, '&quot;')})" style="padding:3px 9px;font-size:.72rem;background:#0f172a;border-color:#38bdf8;color:#38bdf8;">▶ Play audio</button></div>`
+      ? `<div style="margin-top:6px;"><button onclick="playPsWebAudio(${JSON.stringify(aid).replace(/"/g, '&quot;')})" style="padding:3px 9px;font-size:.72rem;background:#0f172a;border-color:#38bdf8;color:#38bdf8;">▶ Play audio</button></div>`
       : '';
-    return `<div class="agy-bubble ${cls}">${srcBadge}${escHtml(m.text || '')}${playBtn}</div>`;
+    return `<div class="ps-bubble ${cls}">${srcBadge}${escHtml(m.text || '')}${playBtn}</div>`;
   }).join('');
   box.scrollTop = box.scrollHeight;
 }
 
-async function loadAgyChatHistory(silent = false) {
+async function loadPsChatHistory(silent = false) {
   try {
     const r = await fetch('/api/web/history?limit=60');
     if (!r.ok) {
-      if (!silent) { setAgyChatStatus('Could not load chat history (HTTP ' + r.status + ')'); renderAgyChat(); }
+      if (!silent) { setPsChatStatus('Could not load chat history (HTTP ' + r.status + ')'); renderPsChat(); }
       return;
     }
     const d = await r.json();
     const incoming = d.messages || [];
-    const lastOld = AGY_CHAT.msgs.length ? AGY_CHAT.msgs[AGY_CHAT.msgs.length - 1].id : -1;
+    const lastOld = PS_CHAT.msgs.length ? PS_CHAT.msgs[PS_CHAT.msgs.length - 1].id : -1;
     const lastNew = incoming.length ? incoming[incoming.length - 1].id : -1;
-    if (silent && incoming.length === AGY_CHAT.msgs.length && lastOld === lastNew) return;
-    AGY_CHAT.msgs = incoming;
-    renderAgyChat();
+    if (silent && incoming.length === PS_CHAT.msgs.length && lastOld === lastNew) return;
+    PS_CHAT.msgs = incoming;
+    renderPsChat();
   } catch (e) {
-    if (!silent) { setAgyChatStatus('Failed to load chat history'); renderAgyChat(); }
+    if (!silent) { setPsChatStatus('Failed to load chat history'); renderPsChat(); }
   }
 }
 
-function playAgyWebAudio(audioId) {
-  if (AGY_CHAT.audioEl) { try { AGY_CHAT.audioEl.pause(); } catch (_) {} }
+function playPsWebAudio(audioId) {
+  if (PS_CHAT.audioEl) { try { PS_CHAT.audioEl.pause(); } catch (_) {} }
   const a = new Audio(`/api/web/audio/${encodeURIComponent(audioId)}`);
-  AGY_CHAT.audioEl = a;
+  PS_CHAT.audioEl = a;
   a.play().catch(() => {});
 }
 
-function onAgyActionClick() {
-  const inp = document.getElementById('agy-chat-in');
-  if (AGY_CHAT.rec) { toggleAgyWebVoice(); return; }
-  if (inp && inp.value.trim()) sendAgyWebChat();
-  else toggleAgyWebVoice();
+function onPsActionClick() {
+  const inp = document.getElementById('ps-chat-in');
+  if (PS_CHAT.rec) { togglePsWebVoice(); return; }
+  if (inp && inp.value.trim()) sendPsWebChat();
+  else togglePsWebVoice();
 }
 
-async function sendAgyWebChat() {
-  const inp = document.getElementById('agy-chat-in');
-  if (!inp || AGY_CHAT.busy) return;
+async function sendPsWebChat() {
+  const inp = document.getElementById('ps-chat-in');
+  if (!inp || PS_CHAT.busy) return;
   const text = inp.value.trim();
   if (!text) return;
   inp.value = '';
-  updateAgyActionBtn();
-  AGY_CHAT.busy = true;
-  const wantTts = Boolean(document.getElementById('agy-chat-tts')?.checked);
-  AGY_CHAT.msgs.push({ id: Date.now(), role: 'user', text });
-  renderAgyChat();
-  setAgyChatStatus('PaperStreetAI is thinking…');
+  updatePsActionBtn();
+  PS_CHAT.busy = true;
+  const wantTts = Boolean(document.getElementById('ps-chat-tts')?.checked);
+  PS_CHAT.msgs.push({ id: Date.now(), role: 'user', text });
+  renderPsChat();
+  setPsChatStatus('PaperStreetAI is thinking…');
   try {
     const r = await fetch('/api/web/chat', {
       method: 'POST',
@@ -3845,53 +3845,53 @@ async function sendAgyWebChat() {
     });
     const d = await r.json();
     if (d.ok) {
-      setAgyChatStatus('');
-      await loadAgyChatHistory();
-      if (wantTts && d.audio_id) playAgyWebAudio(d.audio_id);
+      setPsChatStatus('');
+      await loadPsChatHistory();
+      if (wantTts && d.audio_id) playPsWebAudio(d.audio_id);
     } else {
-      setAgyChatStatus('Error: ' + (d.error || 'send failed'));
+      setPsChatStatus('Error: ' + (d.error || 'send failed'));
     }
   } catch (e) {
-    setAgyChatStatus('Network error: ' + e.message);
+    setPsChatStatus('Network error: ' + e.message);
   } finally {
-    AGY_CHAT.busy = false;
+    PS_CHAT.busy = false;
   }
 }
 
-async function resetAgyWebChat() {
-  if (AGY_CHAT.busy) return;
-  setAgyChatStatus('Starting new session…');
+async function resetPsWebChat() {
+  if (PS_CHAT.busy) return;
+  setPsChatStatus('Starting new session…');
   try {
     await fetch('/api/web/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: '', reset: true }),
     });
-    setAgyChatStatus('New session started');
-    setTimeout(() => setAgyChatStatus(''), 2500);
+    setPsChatStatus('New session started');
+    setTimeout(() => setPsChatStatus(''), 2500);
   } catch (_) {
-    setAgyChatStatus('');
+    setPsChatStatus('');
   }
 }
 
-async function toggleAgyWebVoice() {
-  if (AGY_CHAT.busy) return;
-  if (!AGY_CHAT.rec) {
+async function togglePsWebVoice() {
+  if (PS_CHAT.busy) return;
+  if (!PS_CHAT.rec) {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
       const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-      AGY_CHAT.chunks = [];
-      mr.ondataavailable = e => { if (e.data && e.data.size) AGY_CHAT.chunks.push(e.data); };
+      PS_CHAT.chunks = [];
+      mr.ondataavailable = e => { if (e.data && e.data.size) PS_CHAT.chunks.push(e.data); };
       mr.onstop = async () => {
         stream.getTracks().forEach(t => t.stop());
-        const blob = new Blob(AGY_CHAT.chunks, { type: mr.mimeType || 'audio/webm' });
-        AGY_CHAT.rec = null;
-        updateAgyActionBtn();
-        if (blob.size < 512) { setAgyChatStatus('Recording too short'); return; }
-        AGY_CHAT.busy = true;
-        setAgyChatStatus('Sending voice note to PaperStreetAI…');
-        const wantTts = Boolean(document.getElementById('agy-chat-tts')?.checked);
+        const blob = new Blob(PS_CHAT.chunks, { type: mr.mimeType || 'audio/webm' });
+        PS_CHAT.rec = null;
+        updatePsActionBtn();
+        if (blob.size < 512) { setPsChatStatus('Recording too short'); return; }
+        PS_CHAT.busy = true;
+        setPsChatStatus('Sending voice note to PaperStreetAI…');
+        const wantTts = Boolean(document.getElementById('ps-chat-tts')?.checked);
         const ext = (mr.mimeType || '').includes('mp4') ? 'm4a' : ((mr.mimeType || '').includes('ogg') ? 'ogg' : 'webm');
         try {
           const r = await fetch(`/api/web/voice?want_tts=${wantTts ? '1' : '0'}`, {
@@ -3901,27 +3901,27 @@ async function toggleAgyWebVoice() {
           });
           const d = await r.json();
           if (d.ok) {
-            setAgyChatStatus('');
-            await loadAgyChatHistory();
-            if (wantTts && d.audio_id) playAgyWebAudio(d.audio_id);
+            setPsChatStatus('');
+            await loadPsChatHistory();
+            if (wantTts && d.audio_id) playPsWebAudio(d.audio_id);
           } else {
-            setAgyChatStatus('Voice error: ' + (d.error || 'failed'));
+            setPsChatStatus('Voice error: ' + (d.error || 'failed'));
           }
         } catch (e) {
-          setAgyChatStatus('Voice network error: ' + e.message);
+          setPsChatStatus('Voice network error: ' + e.message);
         } finally {
-          AGY_CHAT.busy = false;
+          PS_CHAT.busy = false;
         }
       };
       mr.start();
-      AGY_CHAT.rec = mr;
-      updateAgyActionBtn();
-      setAgyChatStatus('Recording voice note… tap ⏹ to send');
+      PS_CHAT.rec = mr;
+      updatePsActionBtn();
+      setPsChatStatus('Recording voice note… tap ⏹ to send');
     } catch (e) {
-      setAgyChatStatus('Microphone permission denied or unavailable');
+      setPsChatStatus('Microphone permission denied or unavailable');
     }
   } else {
-    try { AGY_CHAT.rec.stop(); } catch (_) {}
+    try { PS_CHAT.rec.stop(); } catch (_) {}
   }
 }
 
@@ -4174,7 +4174,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 apk_bytes = f.read()
             self.send_response(200)
             self.send_header("Content-Type", "application/vnd.android.package-archive")
-            self.send_header("Content-Disposition", 'attachment; filename="agy-android.apk"')
+            self.send_header("Content-Disposition", 'attachment; filename="paperstreet-android.apk"')
             self.send_header("Content-Length", str(len(apk_bytes)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -4212,7 +4212,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 apk_bytes = f.read()
             self.send_response(200)
             self.send_header("Content-Type", "application/vnd.android.package-archive")
-            self.send_header("Content-Disposition", 'attachment; filename="agy-android.apk"')
+            self.send_header("Content-Disposition", 'attachment; filename="paperstreet-android.apk"')
             self.send_header("Content-Length", str(len(apk_bytes)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -4556,7 +4556,7 @@ def _mqtt_encode_len(n):
 def _mqtt_publish_batch(host, port, messages):
     """Minimal zero-dependency MQTT 3.1.1 QoS-0 publisher (supports retain)."""
     with socket.create_connection((host, port), timeout=3) as sock:
-        cid = b"agy-dashboard-pub"
+        cid = b"paperstreet-dashboard-pub"
         var_hdr = b"\x00\x04MQTT\x04\x02\x00\x1e"
         payload = struct.pack("!H", len(cid)) + cid
         sock.sendall(b"\x10" + _mqtt_encode_len(len(var_hdr) + len(payload)) + var_hdr + payload)
@@ -4574,18 +4574,18 @@ def _mqtt_publish_batch(host, port, messages):
 
 
 def _mqtt_telemetry_loop():
-    """Periodically publish agy-homelab telemetry to Home Assistant via MQTT Discovery."""
+    """Periodically publish paperstreet-ai telemetry to Home Assistant via MQTT Discovery."""
     host = os.environ.get("MQTT_HOST", "mosquitto").strip()
     port = int(os.environ.get("MQTT_PORT", "1883"))
     if not host:
         return
     device = {
-        "identifiers": ["agy_homelab"],
-        "name": "agy-homelab",
-        "manufacturer": "agy-homelab",
+        "identifiers": ["paperstreet_ai"],
+        "name": "paperstreet-ai",
+        "manufacturer": "paperstreet-ai",
         "model": "Self-Hosted AI Assistant",
     }
-    state_topic = "agy_homelab/telemetry"
+    state_topic = "paperstreet_ai/telemetry"
     discovery_defs = [
         ("sensor", "token_quota_5h", "Token Quota 5h Remaining", "{{ value_json.token_5h_rem }}", "%", "mdi:gauge"),
         ("sensor", "token_quota_weekly", "Token Quota Weekly Remaining", "{{ value_json.token_wk_rem }}", "%", "mdi:calendar-week"),
@@ -4616,7 +4616,7 @@ def _mqtt_telemetry_loop():
                 for comp, uid, name, tpl, unit, icon in discovery_defs:
                     cfg = {
                         "name": name,
-                        "unique_id": f"agy_homelab_{uid}",
+                        "unique_id": f"paperstreet_ai_{uid}",
                         "state_topic": state_topic,
                         "value_template": tpl,
                         "icon": icon,
@@ -4624,7 +4624,7 @@ def _mqtt_telemetry_loop():
                     }
                     if unit:
                         cfg["unit_of_measurement"] = unit
-                    msgs.append((f"homeassistant/{comp}/agy_homelab/{uid}/config", json.dumps(cfg), True))
+                    msgs.append((f"homeassistant/{comp}/paperstreet_ai/{uid}/config", json.dumps(cfg), True))
             msgs.append((state_topic, json.dumps(payload), True))
             if _mqtt_publish_batch(host, port, msgs):
                 announced = True

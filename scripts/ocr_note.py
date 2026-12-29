@@ -91,7 +91,7 @@ def ocr_single_note(rel_path: str, max_pages: int = 12) -> dict:
     # If fetch_media returned only the PDF without rendered PNGs, render with pdftoppm
     tmp_dir = None
     if not img_paths and pdf_paths:
-        tmp_dir = f"/tmp/agy-ocr-{drive_id[:12]}"
+        tmp_dir = f"/tmp/paperstreet-ocr-{drive_id[:12]}"
         os.makedirs(tmp_dir, exist_ok=True)
         subprocess.run(
             ["pdftoppm", "-png", "-r", "200", "-l", str(max_pages), pdf_paths[0], os.path.join(tmp_dir, "page")],

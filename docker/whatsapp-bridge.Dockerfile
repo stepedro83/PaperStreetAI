@@ -17,14 +17,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libsqlite3-0 \
     tzdata \
     && rm -rf /var/lib/apt/lists/* \
-    && (getent group "${PGID}" >/dev/null || groupadd -g "${PGID}" agy) \
-    && useradd -m -u "${PUID}" -g "${PGID}" -s /bin/bash agy
+    && (getent group "${PGID}" >/dev/null || groupadd -g "${PGID}" paperstreet) \
+    && useradd -m -u "${PUID}" -g "${PGID}" -s /bin/bash paperstreet
 
 WORKDIR /app
 COPY --from=builder /out/whatsapp-bridge /app/whatsapp-bridge
 RUN mkdir -p /app/store && chown -R "${PUID}:${PGID}" /app && chmod 700 /app/store
 
-USER agy
+USER paperstreet
 ENV TZ=UTC
 
 # Read-only REST API listens on 127.0.0.1:8080 inside container; SQLite DB is shared via volume

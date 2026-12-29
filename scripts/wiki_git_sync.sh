@@ -5,7 +5,7 @@ set -euo pipefail
 # Safe for both macOS (LaunchAgent WatchPaths + StartInterval) and Linux (systemd .path + .timer).
 
 WIKI_DIR="${WIKI_DIR:-$HOME/knowledge-wiki}"
-RAG_SCRIPT="${RAG_SCRIPT:-$HOME/gitrepos/agy-homelab/scripts/wiki_rag.py}"
+RAG_SCRIPT="${RAG_SCRIPT:-$HOME/gitrepos/paperstreet-ai/scripts/wiki_rag.py}"
 LOCK_DIR="/tmp/knowledge-wiki-sync.lock"
 HOST_SHORT="$(hostname -s 2>/dev/null || hostname)"
 

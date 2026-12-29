@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Download visual/scanned media (images, scanned PDFs, attachments) from Google Drive
-or Gmail to /tmp/agy-media/ so Antigravity CLI (`read_file`) can inspect them visually.
+or Gmail to /tmp/paperstreet-media/ so Antigravity CLI (`read_file`) can inspect them visually.
 
 Zero external pip dependencies (stdlib only + optional `pdftoppm` from poppler-utils).
 
@@ -22,7 +22,7 @@ import urllib.parse
 import urllib.request
 
 HOME = os.path.expanduser("~")
-MEDIA_DIR = "/tmp/agy-media"
+MEDIA_DIR = "/tmp/paperstreet-media"
 MAX_BYTES = 25 * 1024 * 1024  # 25 MB safety limit
 GOOGLE_EXPORT_MIME = {
     "application/vnd.google-apps.document": ("application/pdf", ".pdf"),

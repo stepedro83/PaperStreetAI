@@ -27,7 +27,7 @@ DEFAULT_WA_DB = os.environ.get(
     "WA_DB_PATH",
     os.path.expanduser("~/tools/whatsapp-mcp/whatsapp-bridge/store/messages.db"),
 )
-DEFAULT_TG_USER_DB = os.environ.get("TG_USER_DB_PATH", "/home/agy/tg-user-store/messages.db")
+DEFAULT_TG_USER_DB = os.environ.get("TG_USER_DB_PATH", "/home/paperstreet/tg-user-store/messages.db")
 MAX_GMAIL = 10
 MAX_DRIVE_FOLDER_FILES = 15
 MAX_WA_CHATS = 2

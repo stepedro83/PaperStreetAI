@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""DM-Only Bidirectional Telegram User Bridge (MTProto via Telethon) for agy-homelab.
+"""DM-Only Bidirectional Telegram User Bridge (MTProto via Telethon) for paperstreet-ai.
 
 Architecture mirrors whatsapp-bridge (strict separation of concerns):
   - Owns /app/store (session.session, messages.db, media/) RW exclusively.
-  - All agy-* agent containers mount /app/store strictly :ro at kernel level.
+  - All paperstreet-* agent containers mount /app/store strictly :ro at kernel level.
   - STRICT DM-ONLY: indexes ONLY private human User chats (skips groups, supergroups,
     channels, bots, deleted accounts, and Telegram service notices 777000/42777).
-  - Internal-only HTTP API (0.0.0.0:8085 on agy-net, ZERO host ports):
+  - Internal-only HTTP API (0.0.0.0:8085 on paperstreet-net, ZERO host ports):
       GET  /api/health
       POST /api/send     (gated by TG_USER_ENABLE_SEND, whitelist or /ai anchor,
                           hourly rate limit, mandatory AI prefix, audit log)
@@ -478,7 +478,7 @@ async def _run_daemon() -> None:
                 {
                     "ok": True,
                     "local_path": str(dest),
-                    "agent_path": f"/home/agy/tg-user-store/{rel.as_posix()}",
+                    "agent_path": f"/home/paperstreet/tg-user-store/{rel.as_posix()}",
                 }
             )
         except Exception as exc:

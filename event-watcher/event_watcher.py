@@ -97,7 +97,7 @@ def main():
                             record_trigger(state)
                             save_json(STATE_PATH, state)
                         if is_user_cmd:
-                            print(f"[event_watcher] Delegating trusted {label} to agy-dashboard", flush=True)
+                            print(f"[event_watcher] Delegating trusted {label} to paperstreet-dashboard", flush=True)
                             rc, _, err = trigger_dashboard_trusted(prompt, label=label)
                         else:
                             print(f"[event_watcher] Triggering agy for {label}", flush=True)

@@ -36,7 +36,7 @@ def get_confirm_ttl_minutes() -> int:
 
 
 def get_telegram_config_dir() -> str:
-    return os.environ.get("TELEGRAM_CONFIG_DIR", os.path.expanduser("~/.config/agy-telegram"))
+    return os.environ.get("TELEGRAM_CONFIG_DIR", os.path.expanduser("~/.config/paperstreet-telegram"))
 
 
 def _pending_dir() -> str:

@@ -54,7 +54,7 @@ DEFAULT_CLOUD_MODEL = (
 DEFAULT_ROUTING_PATH = os.environ.get(
     "LLM_ROUTING_CONFIG",
     os.path.join(
-        os.environ.get("TELEGRAM_CONFIG_DIR", os.path.expanduser("~/.config/agy-telegram")),
+        os.environ.get("TELEGRAM_CONFIG_DIR", os.path.expanduser("~/.config/paperstreet-telegram")),
         "llm_routing.json",
     ),
 )

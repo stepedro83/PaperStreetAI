@@ -7,7 +7,7 @@ Reads Tidal items directly from Music Assistant's SQLite store (no extra OAuth n
   - Deduplicates against Lidarr's existing artists & albums (MusicBrainz ID first, then
     normalized title fallback). Never downloads full artist discographies: new artists are
     added with `monitor="none"` and only the saved Tidal album(s) are monitored & searched.
-  - Strictly idempotent via `~/.config/agy-watcher/tidal_lidarr_state.json`.
+  - Strictly idempotent via `~/.config/paperstreet-watcher/tidal_lidarr_state.json`.
 
 Usage:
   python3 tidal_lidarr_sync.py --dry-run
@@ -34,14 +34,14 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-MA_DB_DEFAULT = os.environ.get("MA_DB_PATH", "/home/agy/ma-store/library.db")
+MA_DB_DEFAULT = os.environ.get("MA_DB_PATH", "/home/paperstreet/ma-store/library.db")
 MA_DB_PATH = os.environ.get("MA_DB_PATH", MA_DB_DEFAULT)
 LIDARR_URL = os.environ.get("LIDARR_URL", "http://lidarr:8686").rstrip("/")
 KEYS_PATH = Path(
     os.environ.get(
         "ARR_KEYS_PATH",
         os.path.join(
-            os.environ.get("WATCHER_CONFIG_DIR", os.path.expanduser("~/.config/agy-watcher")),
+            os.environ.get("WATCHER_CONFIG_DIR", os.path.expanduser("~/.config/paperstreet-watcher")),
             "arr_keys.json",
         ),
     )
@@ -50,14 +50,14 @@ STATE_PATH = Path(
     os.environ.get(
         "TIDAL_LIDARR_STATE_PATH",
         os.path.join(
-            os.environ.get("WATCHER_CONFIG_DIR", os.path.expanduser("~/.config/agy-watcher")),
+            os.environ.get("WATCHER_CONFIG_DIR", os.path.expanduser("~/.config/paperstreet-watcher")),
             "tidal_lidarr_state.json",
         ),
     )
 )
 NOTIFY_SCRIPT = os.environ.get(
     "NOTIFY_SCRIPT",
-    "/home/agy/agy-homelab/telegram-bridge/notify.py",
+    "/home/paperstreet/app/telegram-bridge/notify.py",
 )
 
 EDITION_NOISE_RE = re.compile(

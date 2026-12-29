@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Minimal host-network Wake-on-LAN HTTP relay for Docker bridge containers.
 
-Docker bridge networks (agy-net) drop L2 UDP broadcasts before they reach the LAN.
+Docker bridge networks (paperstreet-net) drop L2 UDP broadcasts before they reach the LAN.
 This tiny stdlib-only sidecar runs with `network_mode: host`, binds strictly to
 the Docker bridge gateway (e.g. 172.18.0.1:8097), and emits real magic packets
 onto the physical LAN when containers POST /wake {"mac": "aa:bb:cc:dd:ee:ff"}.

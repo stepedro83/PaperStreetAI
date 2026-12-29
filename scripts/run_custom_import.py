@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""On-demand Custom Import for agy-homelab Dashboard & CLI.
+"""On-demand Custom Import for paperstreet-ai Dashboard & CLI.
 
 Supports:
   --source whatsapp --query "<contact or group name>"
@@ -23,9 +23,9 @@ import urllib.request
 
 HOMELAB_DIR = os.environ.get("HOMELAB_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WIKI_DIR = os.environ.get("WIKI_DIR", os.path.expanduser("~/knowledge-wiki"))
-WA_DB = os.environ.get("WA_DB_PATH", "/home/agy/whatsapp-store/messages.db")
+WA_DB = os.environ.get("WA_DB_PATH", "/home/paperstreet/whatsapp-store/messages.db")
 WA_API = os.environ.get("WA_API_URL", "http://whatsapp-bridge:8080/api").rstrip("/")
-TG_USER_DB = os.environ.get("TG_USER_DB_PATH", "/home/agy/tg-user-store/messages.db")
+TG_USER_DB = os.environ.get("TG_USER_DB_PATH", "/home/paperstreet/tg-user-store/messages.db")
 TG_USER_API = os.environ.get("TG_USER_BRIDGE_URL", "http://telegram-user-bridge:8085").rstrip("/")
 AGY_BIN = os.environ.get("AGY_BIN", os.path.expanduser("~/.local/bin/agy"))
 AGY_MODEL = os.environ.get("AGY_CRON_MODEL", "")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bidirectional Telegram <-> Antigravity CLI (agy) local bridge for agy-homelab.
+"""Bidirectional Telegram <-> Antigravity CLI (agy) local bridge for paperstreet-ai.
 
 Features:
 - Strict whitelist on `allowed_chat_id` in config.json (auto-rendered from .env).
@@ -26,7 +26,7 @@ import uuid
 
 from tg_tts import send_telegram_voice, synthesize_gemini_tts_ogg, transcribe_audio_gemini
 
-CONFIG_DIR = os.environ.get("TELEGRAM_CONFIG_DIR", os.path.expanduser("~/.config/agy-telegram"))
+CONFIG_DIR = os.environ.get("TELEGRAM_CONFIG_DIR", os.path.expanduser("~/.config/paperstreet-telegram"))
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 STATE_PATH = os.path.join(CONFIG_DIR, "state.json")
 PENDING_CTX_PATH = os.path.join(CONFIG_DIR, "pending_context.json")
@@ -74,7 +74,7 @@ def tg_upload_file(token, chat_id, file_path, caption=None, timeout=60):
     filename = os.path.basename(file_path)
     mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
 
-    boundary = f"----AgyHomelab{uuid.uuid4().hex}"
+    boundary = f"----PaperStreet{uuid.uuid4().hex}"
     parts = []
 
     def add_field(name, value):
@@ -540,18 +540,18 @@ def main():
                 vpn_ui_url = os.environ.get("VPN_PUBLIC_URL", "http://localhost:8088").rstrip("/")
                 parts = [
                     "[Canale: Telegram. "
-                    "1) Per cercare nella knowledge-wiki usa prima il RAG locale: `python3 /home/agy/agy-homelab/scripts/wiki_rag.py --search \"<query>\" --top 6`. "
+                    "1) Per cercare nella knowledge-wiki usa prima il RAG locale: `python3 /home/paperstreet/app/scripts/wiki_rag.py --search \"<query>\" --top 6`. "
                     "2) Se l'utente chiede di ricevere un file/foto/PDF su Telegram, includi una riga `[[SEND_FILE:/percorso/assoluto/del/file]]`. "
                     "3) Per leggere visivamente immagini/PDF scansionati e ascoltare vocali: WhatsApp MCP `download_media` + `read_file`; "
-                    "Drive `python3 /home/agy/agy-homelab/scripts/fetch_media.py drive <file_id>` + `read_file`; "
-                    "Gmail `python3 /home/agy/agy-homelab/scripts/fetch_media.py gmail <message_id>` + `read_file`. "
+                    "Drive `python3 /home/paperstreet/app/scripts/fetch_media.py drive <file_id>` + `read_file`; "
+                    "Gmail `python3 /home/paperstreet/app/scripts/fetch_media.py gmail <message_id>` + `read_file`. "
                     "Per gli AUDIO/VOCALI (WhatsApp o Telegram), ascolta direttamente il file con `read_file` e includi sempre oltre al contenuto anche una breve **sentiment & context analysis vocale** (tono/emozione/prosodia, stanchezza/ironia/calore, ambiente/rumore di fondo). "
                     "4) Google Calendar: quando emerge un appuntamento/impegno confermato con data/ora, controlla con `get_events` e aggiungilo con `manage_event` senza duplicati. "
                     f"5) Browser Brave (login/2FA/CAPTCHA): se una sessione browser richiede login manuale, 2FA o CAPTCHA, FERMATI e invia all'utente il link diretto via VPN alla UI del browser: {vpn_ui_url}/#browser. "
-                    "6) Torrent / Download (su richiesta dell'utente): usa `python3 /home/agy/agy-homelab/scripts/torrent_ctl.py add \"<magnet_o_url>\"` (oppure `list`, `pause <id>`, `resume <id>`, `remove <id>`). "
-                    "7) Telefonate in uscita (anche verso terzi es. ristoranti/prenotazioni, su richiesta esplicita dell'utente): usa `python3 /home/agy/agy-homelab/scripts/voice_call.py --to \"+<E164>\" --purpose \"<obiettivo_chiaro>\"`. "
-                    "8) Libreria Multimediale `*arr` (Radarr/Sonarr/Lidarr/Prowlarr — MAI usare localhost:7878 o hostname esterni): usa `python3 /home/agy/agy-homelab/scripts/media_ctl.py` (`status`, `queue`, `search-movie \"<q>\"`, `add-movie <tmdb_id> --search`, `search-series \"<q>\"`, `add-series <tvdb_id> --search`, `search-music \"<q>\"`, `add-artist <foreign_id> --root /data/music --search`). "
-                    "9) Libreria Frigate volti/targhe/animali: usa `python3 /home/agy/agy-homelab/scripts/vision_library.py` (`list`, `sync-frigate-faces`, `add-face`, `add-plate`, `add-pet`).]"
+                    "6) Torrent / Download (su richiesta dell'utente): usa `python3 /home/paperstreet/app/scripts/torrent_ctl.py add \"<magnet_o_url>\"` (oppure `list`, `pause <id>`, `resume <id>`, `remove <id>`). "
+                    "7) Telefonate in uscita (anche verso terzi es. ristoranti/prenotazioni, su richiesta esplicita dell'utente): usa `python3 /home/paperstreet/app/scripts/voice_call.py --to \"+<E164>\" --purpose \"<obiettivo_chiaro>\"`. "
+                    "8) Libreria Multimediale `*arr` (Radarr/Sonarr/Lidarr/Prowlarr — MAI usare localhost:7878 o hostname esterni): usa `python3 /home/paperstreet/app/scripts/media_ctl.py` (`status`, `queue`, `search-movie \"<q>\"`, `add-movie <tmdb_id> --search`, `search-series \"<q>\"`, `add-series <tvdb_id> --search`, `search-music \"<q>\"`, `add-artist <foreign_id> --root /data/music --search`). "
+                    "9) Libreria Frigate volti/targhe/animali: usa `python3 /home/paperstreet/app/scripts/vision_library.py` (`list`, `sync-frigate-faces`, `add-face`, `add-plate`, `add-pet`).]"
                 ]
                 if pending_ctx:
                     ctx_lines = "\n".join(

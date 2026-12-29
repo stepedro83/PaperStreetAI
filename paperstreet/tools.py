@@ -26,8 +26,8 @@ import urllib.request
 
 from . import google_api, whatsapp_db, wiki
 
-HOMELAB_DIR = os.environ.get("HOMELAB_DIR", "/home/agy/agy-homelab")
-WIKI_DIR = os.environ.get("WIKI_DIR", "/home/agy/knowledge-wiki")
+HOMELAB_DIR = os.environ.get("HOMELAB_DIR", "/home/paperstreet/app")
+WIKI_DIR = os.environ.get("WIKI_DIR", "/home/paperstreet/knowledge-wiki")
 SCRIPTS_DIR = os.path.join(HOMELAB_DIR, "scripts")
 HA_URL = os.environ.get("HA_URL", "").strip().rstrip("/")
 HA_TOKEN = os.environ.get("HA_TOKEN", "").strip()

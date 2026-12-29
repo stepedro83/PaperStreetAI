@@ -6,7 +6,7 @@ import re
 import time
 
 HOME = os.path.expanduser("~")
-CONFIG_DIR = os.environ.get("WATCHER_CONFIG_DIR", os.path.join(HOME, ".config", "agy-watcher"))
+CONFIG_DIR = os.environ.get("WATCHER_CONFIG_DIR", os.path.join(HOME, ".config", "paperstreet-watcher"))
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 STATE_PATH = os.path.join(CONFIG_DIR, "state.json")
 USER_EMAIL = os.environ.get("USER_EMAIL", "you@example.com")
@@ -37,7 +37,7 @@ DEFAULT_CONFIG = {
     "agy_bin": os.path.join(HOME, ".local", "bin", "agy"),
     "workspace_dir": HOME,
     "wiki_dir": os.environ.get("WIKI_DIR", os.path.join(HOME, "knowledge-wiki")),
-    "notify_script": os.environ.get("NOTIFY_SCRIPT", os.path.join(HOME, ".config", "agy-telegram", "notify.py")),
+    "notify_script": os.environ.get("NOTIFY_SCRIPT", os.path.join(HOME, ".config", "paperstreet-telegram", "notify.py")),
     "model": os.environ.get("AGY_CRON_MODEL", ""),
     "effort": "low",
     "wa_db_path": os.environ.get("WA_DB_PATH", os.path.join(HOME, "whatsapp-store", "messages.db")),
@@ -55,7 +55,7 @@ DEFAULT_CONFIG = {
     "ignored_jids": _env_list("WA_IGNORED_JIDS", []),
     "wa_enable_send": os.environ.get("WA_ENABLE_SEND", "false").lower() == "true",
     "wa_trusted_jids": _env_list("WA_TRUSTED_JIDS", []),
-    "tg_user_db_path": os.environ.get("TG_USER_DB_PATH", "/home/agy/tg-user-store/messages.db"),
+    "tg_user_db_path": os.environ.get("TG_USER_DB_PATH", "/home/paperstreet/tg-user-store/messages.db"),
     "tg_user_enable_send": os.environ.get("TG_USER_ENABLE_SEND", "false").lower() == "true",
     "tg_user_trusted_peers": _env_list("TG_USER_TRUSTED_PEERS", []),
     "tg_user_ignored_peers": _env_list("TG_USER_IGNORED_PEERS", []),

@@ -1,4 +1,4 @@
-# SearXNG configuration for PaperStreetAI (internal agy-net only).
+# SearXNG configuration for PaperStreetAI (internal paperstreet-net only).
 use_default_settings: true
 
 general:

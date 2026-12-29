@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal Telegram notifier, file sender & chat_id discovery helper for agy-homelab.
+"""Minimal Telegram notifier, file sender & chat_id discovery helper for paperstreet-ai.
 
 Usage:
   notify.py --discover
@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-CONFIG_DIR = os.environ.get("TELEGRAM_CONFIG_DIR", os.path.expanduser("~/.config/agy-telegram"))
+CONFIG_DIR = os.environ.get("TELEGRAM_CONFIG_DIR", os.path.expanduser("~/.config/paperstreet-telegram"))
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 STATE_PATH = os.path.join(CONFIG_DIR, "state.json")
 PENDING_CTX_PATH = os.path.join(CONFIG_DIR, "pending_context.json")
@@ -62,7 +62,7 @@ def tg_upload_file(token, chat_id, file_path, caption=None, timeout=60):
     filename = os.path.basename(file_path)
     mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
 
-    boundary = f"----AgyHomelab{uuid.uuid4().hex}"
+    boundary = f"----PaperStreet{uuid.uuid4().hex}"
     parts = []
 
     def add_field(name, value):

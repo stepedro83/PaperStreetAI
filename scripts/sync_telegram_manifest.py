@@ -17,7 +17,7 @@ import os
 import sqlite3
 
 WIKI_DIR = os.environ.get("WIKI_DIR", os.path.expanduser("~/knowledge-wiki"))
-DEFAULT_TG_USER_DB = os.environ.get("TG_USER_DB_PATH", "/home/agy/tg-user-store/messages.db")
+DEFAULT_TG_USER_DB = os.environ.get("TG_USER_DB_PATH", "/home/paperstreet/tg-user-store/messages.db")
 
 
 def sync_manifest(

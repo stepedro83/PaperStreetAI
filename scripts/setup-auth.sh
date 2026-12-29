@@ -28,7 +28,7 @@ fi
 # Ensure Docker CLI is in PATH on macOS Docker Desktop as well as Linux
 export PATH="/Applications/Docker.app/Contents/Resources/bin:/usr/local/bin:/opt/homebrew/bin:${PATH}"
 
-mkdir -p "${STATE_DIR}"/{agy/antigravity-cli,agy/config,google/credentials,whatsapp,telegram,watcher,brave}
+mkdir -p "${STATE_DIR}"/{agent/antigravity-cli,agent/config,google/credentials,whatsapp,telegram,watcher,brave}
 chmod 700 "${STATE_DIR}" "${STATE_DIR}"/agy "${STATE_DIR}"/google "${STATE_DIR}"/whatsapp "${STATE_DIR}"/telegram "${STATE_DIR}"/watcher "${STATE_DIR}"/brave
 
 ok()   { printf "  [OK]   %s\n" "$1"; }
@@ -104,7 +104,7 @@ check_status() {
     miss "Google OAuth client credentials (GOOGLE_OAUTH_CLIENT_ID / SECRET)"
   fi
 
-  if [[ -d "${STATE_DIR}/agy/antigravity-cli" ]] && [[ -n "$(ls -A "${STATE_DIR}/agy/antigravity-cli" 2>/dev/null)" ]]; then
+  if [[ -d "${STATE_DIR}/agent/antigravity-cli" ]] && [[ -n "$(ls -A "${STATE_DIR}/agent/antigravity-cli" 2>/dev/null)" ]]; then
     AGY_OK=true
     ok "Antigravity CLI state present (${STATE_DIR}/agy)"
   else
@@ -224,7 +224,7 @@ if [[ "${AGY_OK}" != "true" ]]; then
   echo "4) Antigravity CLI login (persisted in ./state/agy):"
   read -r -p "   Launch interactive container login now? [y/N] " ans
   if [[ "${ans}" =~ ^[Yy]$ ]]; then
-    docker compose -f "${COMPOSE_FILE}" run --rm agy-cron agy
+    docker compose -f "${COMPOSE_FILE}" run --rm cron agy
   fi
 fi
 
@@ -246,7 +246,7 @@ if [[ "${GOOGLE_TOKEN_OK}" != "true" ]]; then
       miss "File not found: ${gpath}"
     fi
   elif [[ "${gans}" =~ ^[Bb]$ ]]; then
-    docker compose -f "${COMPOSE_FILE}" run --rm -p 8000:8000 agy-cron agy
+    docker compose -f "${COMPOSE_FILE}" run --rm -p 8000:8000 cron agy
   fi
 fi
 

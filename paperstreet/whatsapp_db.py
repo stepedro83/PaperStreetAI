@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import sqlite3
 
-DEFAULT_WA_DB = os.environ.get("WA_DB_PATH", "/home/agy/whatsapp-store/messages.db")
+DEFAULT_WA_DB = os.environ.get("WA_DB_PATH", "/home/paperstreet/whatsapp-store/messages.db")
 
 
 def fetch_chat_messages(chat_jid: str, limit: int = 200, db_path: str | None = None) -> list[dict]:

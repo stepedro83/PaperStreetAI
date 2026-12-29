@@ -98,7 +98,7 @@ def synthesize_gemini_tts_ogg(text: str, api_key: str) -> str:
     sample_rate = rate_match.group(1) if rate_match else "24000"
     pcm_bytes = base64.b64decode(pcm_b64)
 
-    fd, ogg_path = tempfile.mkstemp(prefix="agy-tts-", suffix=".ogg")
+    fd, ogg_path = tempfile.mkstemp(prefix="paperstreet-tts-", suffix=".ogg")
     os.close(fd)
 
     proc = subprocess.run(
@@ -139,7 +139,7 @@ def synthesize_gemini_tts_ogg(text: str, api_key: str) -> str:
 
 def send_telegram_voice(token: str, chat_id: int, ogg_path: str) -> dict:
     """Upload an OGG/Opus file to Telegram via sendVoice (multipart/form-data)."""
-    boundary = f"----AgyVoice{uuid.uuid4().hex}"
+    boundary = f"----PaperStreetVoice{uuid.uuid4().hex}"
     body = bytearray()
 
     def add_field(name: str, value: str) -> None:

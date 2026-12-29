@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Zero-dependency stdlib MCP stdio server for DM-only Telegram User Bridge.
 
-Reads `/home/agy/tg-user-store/messages.db` strictly read-only (`?mode=ro`).
+Reads `/home/paperstreet/tg-user-store/messages.db` strictly read-only (`?mode=ro`).
 Write tool (`tg_send_message`) is ONLY advertised when `TG_USER_ENABLE_SEND=true`
 (enabled on trusted interactive services, strictly disabled on cron & event-watcher).
 """
@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-DB_PATH = os.environ.get("TG_USER_DB_PATH", "/home/agy/tg-user-store/messages.db")
+DB_PATH = os.environ.get("TG_USER_DB_PATH", "/home/paperstreet/tg-user-store/messages.db")
 API_URL = os.environ.get("TG_USER_API_URL", "http://telegram-user-bridge:8085/api").rstrip("/")
 ENABLE_SEND = os.environ.get("TG_USER_ENABLE_SEND", "false").lower() == "true"
 

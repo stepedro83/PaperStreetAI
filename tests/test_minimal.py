@@ -182,7 +182,7 @@ class MinimalSetupTests(unittest.TestCase):
             s = line.strip()
             if not s or s.startswith("#"):
                 continue
-            m = re.search(r"/home/agy/agy-homelab/(\S+)", s)
+            m = re.search(r"/home/paperstreet/app/(\S+)", s)
             if m:
                 self.assertTrue((REPO_ROOT / m.group(1)).is_file(), f"Missing crontab script {m.group(1)}")
 

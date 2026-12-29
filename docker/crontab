@@ -6,13 +6,13 @@
 
 # Antigravity ultra-low-token bi-hourly indexing cron (08:00-20:00 container TZ)
 # Hard cap <= 50% 5h tokens; mandatory 20:00 evening Telegram recap.
-0 8-20/2 * * * /home/agy/agy-homelab/scripts/run_cron_job.sh
+0 8-20/2 * * * /home/paperstreet/app/scripts/run_cron_job.sh
 
 # Nightly async Knowledge Graph Weaver (links entities, concepts, events & appointments)
-30 22 * * * /home/agy/agy-homelab/scripts/run_graph_weaver.sh
+30 22 * * * /home/paperstreet/app/scripts/run_graph_weaver.sh
 
-# Nightly zero-token Wiki export to Google Drive (_Agy_Knowledge_Wiki for Gemini Gems / NotebookLM)
-15 23 * * * python3 /home/agy/agy-homelab/scripts/export_wiki_to_drive.py
+# Nightly zero-token Wiki export to Google Drive (_PaperStreet_Knowledge_Wiki for Gemini Gems / NotebookLM)
+15 23 * * * python3 /home/paperstreet/app/scripts/export_wiki_to_drive.py
 
-# Nightly zero-token AGY shared chat context auto-reset (04:00 local TZ if idle >= 4h or >= 40 turns)
-0 4 * * * python3 /home/agy/agy-homelab/telegram-bridge/shared_chat.py --auto-reset
+# Nightly zero-token PaperStreetAI shared chat context auto-reset (04:00 local TZ if idle >= 4h or >= 40 turns)
+0 4 * * * python3 /home/paperstreet/app/telegram-bridge/shared_chat.py --auto-reset

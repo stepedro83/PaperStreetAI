@@ -24,7 +24,7 @@ import unicodedata
 WIKI_DIR = os.environ.get("WIKI_DIR", os.path.expanduser("~/knowledge-wiki"))
 WA_DB_PATH = os.environ.get(
     "WA_DB_PATH",
-    os.path.expanduser("~/gitrepos/agy-homelab/state/whatsapp/messages.db"),
+    os.path.expanduser("~/gitrepos/paperstreet-ai/state/whatsapp/messages.db"),
 )
 MIN_GROUP_MSGS = int(os.environ.get("WA_GROUP_MIN_MSGS", "80"))
 MIN_PARTICIPANT_MSGS = int(os.environ.get("WA_PARTICIPANT_MIN_MSGS", "15"))

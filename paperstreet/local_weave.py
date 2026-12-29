@@ -17,8 +17,8 @@ import sys
 LOCAL_LLM_NAME = os.environ.get("LOCAL_LLM_NAME", "local-llm")
 import time
 
-HOMELAB_DIR = os.environ.get("HOMELAB_DIR", "/home/agy/agy-homelab")
-WIKI_DIR = os.environ.get("WIKI_DIR", "/home/agy/knowledge-wiki")
+HOMELAB_DIR = os.environ.get("HOMELAB_DIR", "/home/paperstreet/app")
+WIKI_DIR = os.environ.get("WIKI_DIR", "/home/paperstreet/knowledge-wiki")
 WIKI_LANGUAGE = os.environ.get("WIKI_LANGUAGE", "English").strip() or "English"
 SCRIPTS_DIR = os.path.join(HOMELAB_DIR, "scripts")
 if SCRIPTS_DIR not in sys.path:

@@ -1032,7 +1032,7 @@ func startRESTServer(client *whatsmeow.Client, messageStore *MessageStore, port 
 		})
 	})
 
-	// Start the server (default loopback-only; set WA_API_BIND=0.0.0.0 inside private Docker agy-net)
+	// Start the server (default loopback-only; set WA_API_BIND=0.0.0.0 inside private Docker paperstreet-net)
 	bindHost := strings.TrimSpace(os.Getenv("WA_API_BIND"))
 	if bindHost == "" {
 		bindHost = "127.0.0.1"

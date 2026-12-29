@@ -214,7 +214,7 @@ if os.environ.get("WA_ENABLE_SEND", "false").lower() == "true":
         if not success and "403" in status_message and "WA_TRUSTED_JIDS" in status_message:
             import os as _os
             import sys as _sys
-            scripts_dir = _os.path.join(_os.environ.get("HOMELAB_DIR", "/home/agy/agy-homelab"), "scripts")
+            scripts_dir = _os.path.join(_os.environ.get("HOMELAB_DIR", "/home/paperstreet/app"), "scripts")
             if scripts_dir not in _sys.path:
                 _sys.path.insert(0, scripts_dir)
             import send_confirm

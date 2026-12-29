@@ -17,7 +17,7 @@ import os
 import sqlite3
 
 WIKI_DIR = os.environ.get("WIKI_DIR", os.path.expanduser("~/knowledge-wiki"))
-DEFAULT_WA_DB = os.environ.get("WA_DB_PATH", "/home/agy/whatsapp-store/messages.db")
+DEFAULT_WA_DB = os.environ.get("WA_DB_PATH", "/home/paperstreet/whatsapp-store/messages.db")
 
 
 def sync_manifest(

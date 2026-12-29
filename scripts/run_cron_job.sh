@@ -4,9 +4,9 @@
 # so backfills (Gmail backward, Drive, WhatsApp) keep progressing until the 50% 5h cap.
 set -euo pipefail
 
-HOMELAB_DIR="${HOMELAB_DIR:-/home/agy/agy-homelab}"
-WIKI_DIR="${WIKI_DIR:-/home/agy/knowledge-wiki}"
-AGY_BIN="${AGY_BIN:-/home/agy/.local/bin/agy}"
+HOMELAB_DIR="${HOMELAB_DIR:-/home/paperstreet/app}"
+WIKI_DIR="${WIKI_DIR:-/home/paperstreet/knowledge-wiki}"
+AGY_BIN="${AGY_BIN:-/home/paperstreet/.local/bin/agy}"
 LLM_RUNNER="${LLM_RUNNER:-agy}"
 WIKI_LANGUAGE="${WIKI_LANGUAGE:-English}"
 NOTIFY_SCRIPT="${NOTIFY_SCRIPT:-${HOMELAB_DIR}/telegram-bridge/notify.py}"
@@ -58,11 +58,11 @@ Compact topic-complete procedure (finish coherent units rather than tiny fragmen
    - Process ALL files in drive.next_batch together as a single coherent topic/folder synthesis note in ${WIKI_DIR}/wiki/sources/ (instead of fragmented per-file notes) and mark every processed file 'compiled' in manifest.json.
    - If a file is a scanned/image-only PDF (empty text from get_drive_file_content) or a document image, run 'python3 ${HOMELAB_DIR}/scripts/fetch_media.py drive <file_id>' and extract text locally with Tesseract OCR ('tesseract <page.png> stdout -l ita+eng+deu+fra --psm 6') — OR after saving the source note with drive_id, run 'python3 ${HOMELAB_DIR}/scripts/ocr_note.py <rel_note_path>' (NEVER leave status='needs-ocr' or 'requires OCR'). Fall back to read_file only if Tesseract output is unreadable/handwritten.
 3. WhatsApp (R/O — up to 2 COMPLETE conversation histories/batch, window up to 400 messages each):
-   - Inspect new_messages for urgencies + distill the FULL history (up to 400 msgs) of each chat in next_backfill_chats (sqlite3 -readonly on ${WA_DB_PATH:-/home/agy/whatsapp-store/messages.db} or MCP whatsapp) into one coherent contact/topic note.
+   - Inspect new_messages for urgencies + distill the FULL history (up to 400 msgs) of each chat in next_backfill_chats (sqlite3 -readonly on ${WA_DB_PATH:-/home/paperstreet/whatsapp-store/messages.db} or MCP whatsapp) into one coherent contact/topic note.
    - For each voice note in whatsapp.next_audio_batch (capped at 8/batch, >=15 KB), call MCP download_media(message_id, chat_jid) and listen natively with read_file; record concise content + vocal sentiment/prosody (tone, emotion, warmth, fatigue, irony) + ambient/background context in the contact wiki note.
    - For relevant WhatsApp images/documents, call MCP download_media(message_id, chat_jid) and inspect natively with read_file. For Gmail scanned PDF/document attachments, run 'python3 ${HOMELAB_DIR}/scripts/fetch_media.py gmail <message_id>' and extract text locally with 'tesseract <page.png> stdout -l ita+eng+deu+fra --psm 6' (or read_file for photos/handwritten docs). Advance whatsapp_manifest.json cursors.incremental_after to whatsapp.latest_msg_ts.
 3b. Telegram User DMs (R/O — up to 2 COMPLETE DM histories/batch, window up to 400 messages each):
-   - Inspect telegram.new_messages for urgencies + distill the FULL history (up to 400 msgs) of each DM in telegram.next_backfill_chats (sqlite3 -readonly on ${TG_USER_DB_PATH:-/home/agy/tg-user-store/messages.db}) into ${WIKI_DIR}/wiki/sources/telegram-...md.
+   - Inspect telegram.new_messages for urgencies + distill the FULL history (up to 400 msgs) of each DM in telegram.next_backfill_chats (sqlite3 -readonly on ${TG_USER_DB_PATH:-/home/paperstreet/tg-user-store/messages.db}) into ${WIKI_DIR}/wiki/sources/telegram-...md.
    - For relevant images/documents/voice notes, call MCP telegram-user.tg_download_media(chat_id, message_id) and inspect with read_file. Mark compiled chat_ids 'compiled' in ${WIKI_DIR}/telegram_manifest.json and advance cursors.incremental_after to telegram.latest_msg_ts.
 4. Light inline weaving (zero extra tool calls): while writing each ${WIKI_DIR}/wiki/sources/*.md note, include exact [[wikilinks]] matching relevant slugs from wiki_graph.existing_entities and wiki_graph.existing_concepts (and note any concrete dates/deadlines in the source note). Do NOT edit wiki/entities/, wiki/concepts/, or Google Calendar here — nightly Graph Weaver handles cross-source backlinking and consolidation.
 5. Update only modified entries in manifests, index.md, and append 2 lines to ${WIKI_DIR}/log.md with current Gmail slice and progress.

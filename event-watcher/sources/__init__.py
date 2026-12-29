@@ -1,1 +1,1 @@
-"""Pluggable event sources for agy-homelab event-watcher."""
+"""Pluggable event sources for paperstreet-ai event-watcher."""

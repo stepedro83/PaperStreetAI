@@ -18,9 +18,9 @@
 #   GRAPH_BATCH_SIZE=15      Sources per batch
 set -euo pipefail
 
-HOMELAB_DIR="${HOMELAB_DIR:-/home/agy/agy-homelab}"
-WIKI_DIR="${WIKI_DIR:-/home/agy/knowledge-wiki}"
-AGY_BIN="${AGY_BIN:-/home/agy/.local/bin/agy}"
+HOMELAB_DIR="${HOMELAB_DIR:-/home/paperstreet/app}"
+WIKI_DIR="${WIKI_DIR:-/home/paperstreet/knowledge-wiki}"
+AGY_BIN="${AGY_BIN:-/home/paperstreet/.local/bin/agy}"
 LLM_RUNNER="${LLM_RUNNER:-agy}"
 WIKI_LANGUAGE="${WIKI_LANGUAGE:-English}"
 AGY_MODEL="${AGY_CRON_MODEL:-}"

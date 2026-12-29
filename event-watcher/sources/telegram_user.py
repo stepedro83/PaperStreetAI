@@ -120,7 +120,7 @@ class TelegramUserSource:
         return tuple(sig)
 
     def poll_new(self, state):
-        db_path = self.cfg.get("tg_user_db_path", "/home/agy/tg-user-store/messages.db")
+        db_path = self.cfg.get("tg_user_db_path", "/home/paperstreet/tg-user-store/messages.db")
         if not os.path.exists(db_path):
             return {}, state.get("tg_user_last_ts", now_iso()), []
 
@@ -220,7 +220,7 @@ class TelegramUserSource:
         return grouped, latest_ts, ai_commands
 
     def dry_run(self, state):
-        db_path = self.cfg.get("tg_user_db_path", "/home/agy/tg-user-store/messages.db")
+        db_path = self.cfg.get("tg_user_db_path", "/home/paperstreet/tg-user-store/messages.db")
         grouped, _, ai_commands = self.poll_new(state)
         return {
             "db_exists": os.path.exists(db_path),
@@ -259,7 +259,7 @@ class TelegramUserSource:
             if (now_epoch - entry["last_seen_epoch"]) >= wait_s:
                 ready_ids.append(cid)
 
-        db_path = self.cfg.get("tg_user_db_path", "/home/agy/tg-user-store/messages.db")
+        db_path = self.cfg.get("tg_user_db_path", "/home/paperstreet/tg-user-store/messages.db")
         for cid in ready_ids:
             bundle = self.debounce_buf.pop(cid)["bundle"]
             latest_msg_ts = bundle["messages"][-1]["ts"] if bundle.get("messages") else ""

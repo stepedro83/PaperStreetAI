@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-token importer for `_Agy_Knowledge_Wiki/07_sources_gemini` (Google Doc or .md)
+"""Zero-token importer for `_PaperStreet_Knowledge_Wiki/07_sources_gemini` (Google Doc or .md)
 written by Gemini Web.
 
 Checks `modifiedTime` against `.rag/gemini_import_state.json`. When changed:
@@ -22,7 +22,7 @@ import urllib.request
 HOME = os.path.expanduser("~")
 HOMELAB_DIR = os.environ.get("HOMELAB_DIR", os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WIKI_DIR = os.environ.get("WIKI_DIR", os.path.join(HOME, "knowledge-wiki"))
-FOLDER_NAME = os.environ.get("WIKI_DRIVE_EXPORT_FOLDER", "_Agy_Knowledge_Wiki")
+FOLDER_NAME = os.environ.get("WIKI_DRIVE_EXPORT_FOLDER", "_PaperStreet_Knowledge_Wiki")
 DOC_NAME = os.environ.get("GEMINI_NOTES_DOC_NAME", "07_sources_gemini")
 EXPORT_STATE_PATH = os.path.join(WIKI_DIR, ".rag", "drive_export_state.json")
 STATE_PATH = os.path.join(WIKI_DIR, ".rag", "gemini_import_state.json")

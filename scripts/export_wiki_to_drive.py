@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Zero-token export of the complete knowledge-wiki into 6 clean Markdown bundles
-in a private Google Drive folder (`_Agy_Knowledge_Wiki`), ideal for Gemini Gems
+in a private Google Drive folder (`_PaperStreet_Knowledge_Wiki`), ideal for Gemini Gems
 (10-file limit) and NotebookLM.
 
 Files are updated IN-PLACE (PATCH by file_id) so Drive File IDs stay stable
@@ -17,7 +17,7 @@ import uuid
 
 HOME = os.path.expanduser("~")
 WIKI_DIR = os.environ.get("WIKI_DIR", os.path.join(HOME, "knowledge-wiki"))
-FOLDER_NAME = os.environ.get("WIKI_DRIVE_EXPORT_FOLDER", "_Agy_Knowledge_Wiki")
+FOLDER_NAME = os.environ.get("WIKI_DRIVE_EXPORT_FOLDER", "_PaperStreet_Knowledge_Wiki")
 STATE_PATH = os.path.join(WIKI_DIR, ".rag", "drive_export_state.json")
 
 

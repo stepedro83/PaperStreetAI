@@ -10,7 +10,7 @@ import json
 import os
 import sys
 
-CONFIG_DIR = os.environ.get("TELEGRAM_CONFIG_DIR") or os.path.expanduser("~/.config/agy-telegram")
+CONFIG_DIR = os.environ.get("TELEGRAM_CONFIG_DIR") or os.path.expanduser("~/.config/paperstreet-telegram")
 SHARED_CHAT_PATH = os.path.join(CONFIG_DIR, "mobile_chat.json")
 SHARED_LOCK_PATH = os.path.join(CONFIG_DIR, "mobile_chat.lock")
 TG_CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
@@ -196,7 +196,7 @@ def mirror_to_telegram(user_text: str, reply_text: str, source_label: str = "Web
         u_short = (user_text or "").strip()
         if len(u_short) > 600:
             u_short = u_short[:600] + "…"
-        msg = f"💬 **[{source_label}] You:** {u_short}\n\n🤖 **AGY:**\n{(reply_text or '').strip()}"
+        msg = f"💬 **[{source_label}] You:** {u_short}\n\n🤖 **PaperStreetAI:**\n{(reply_text or '').strip()}"
         send_formatted_message(tg_call, token, chat_id, msg, timeout=15)
     except Exception as exc:
         print(f"[shared_chat] Telegram mirror warning: {exc}", file=sys.stderr, flush=True)
@@ -205,7 +205,7 @@ def mirror_to_telegram(user_text: str, reply_text: str, source_label: str = "Web
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="AGY shared chat store utilities (0 AI tokens)")
+    parser = argparse.ArgumentParser(description="PaperStreetAI shared chat store utilities (0 AI tokens)")
     parser.add_argument("--auto-reset", action="store_true", help="Reset conversation_id if idle or max turns reached")
     parser.add_argument("--min-idle-hours", type=float, default=4.0, help="Idle hours threshold (default: 4.0)")
     parser.add_argument("--max-turns", type=int, default=40, help="Max turns threshold (default: 40)")

@@ -98,7 +98,7 @@ def trigger_agy(cfg, prompt):
 
 def trigger_dashboard_trusted(prompt: str, label: str = "") -> tuple[int, str, str]:
     """Delegate a trusted WhatsApp /ai command to dashboard (which owns privileged MCPs)."""
-    url = os.environ.get("DASHBOARD_INTERNAL_URL", "http://agy-dashboard:8088").rstrip("/") + "/api/internal/wa-ai"
+    url = os.environ.get("DASHBOARD_INTERNAL_URL", "http://paperstreet-dashboard:8088").rstrip("/") + "/api/internal/wa-ai"
     token = _DASHBOARD_API_TOKEN
     if not token:
         return 1, "", "dashboard delegation error: MOBILE_API_TOKEN not configured"

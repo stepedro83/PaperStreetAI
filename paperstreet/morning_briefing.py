@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-token Morning Briefing ("Telegram di sveglia") for agy-homelab.
+"""Zero-token Morning Briefing ("Telegram di sveglia") for paperstreet-ai.
 
 Combines:
   1. Today's & upcoming 7-day Google Calendar events (Calendar REST API)
