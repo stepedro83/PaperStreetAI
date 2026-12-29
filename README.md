@@ -13,6 +13,9 @@ Pure Python stdlib core • Hybrid Local GPU ↔ Cloud LLM routing • Hardened 
 [![Docker Compose](https://img.shields.io/badge/Deploy-Docker%20Compose-38bdf8.svg?style=flat-square)](docker-compose.yml)
 [![CI](https://github.com/stepedro83/PaperStreetAI/actions/workflows/ci.yml/badge.svg)](https://github.com/stepedro83/PaperStreetAI/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/tag/stepedro83/PaperStreetAI?label=release&color=f472b6&style=flat-square)](https://github.com/stepedro83/PaperStreetAI/tags)
+[![Website](https://img.shields.io/badge/Website-GitHub%20Pages-f472b6?style=flat-square&logo=githubpages&logoColor=white)](https://stepedro83.github.io/PaperStreetAI/)
+
+🌐 **[Live Project Page & Interactive Tour](https://stepedro83.github.io/PaperStreetAI/)**
 
 </div>
 

@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PaperStreetAI — Security-First Personal AI Homelab &amp; Markdown Knowledge Graph</title>
+  <meta name="description" content="A security-first, zero-token-first Personal AI Homelab &amp; Compiled LLM Knowledge Graph. Pure Python stdlib core (0 PyPI deps), hybrid local GPU ↔ cloud routing, hardened Docker isolation, and 1-tap HMAC outbound confirmations." />
+  <meta name="theme-color" content="#140b11" />
+  <link rel="canonical" href="https://stepedro83.github.io/PaperStreetAI/" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="PaperStreetAI" />
+  <meta property="og:url" content="https://stepedro83.github.io/PaperStreetAI/" />
+  <meta property="og:title" content="PaperStreetAI — Your Private AI Homelab, Compiled into Git Markdown" />
+  <meta property="og:description" content="First rule of self-hosting: your private data never leaves Paper Street. Pure Python stdlib core, :ro kernel SQLite isolation, zero-token OCR &amp; briefing, and hybrid local GPU ↔ cloud routing." />
+  <meta property="og:image" content="https://stepedro83.github.io/PaperStreetAI/assets/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="PaperStreetAI marketing card featuring the dark-plum dashboard UI and key security highlights" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="PaperStreetAI — Your Private AI Homelab, Compiled into Git Markdown" />
+  <meta name="twitter:description" content="Zero-dependency Python core, :ro SQLite isolation, zero-token automation, and hybrid local GPU ↔ cloud LLM routing. MIT Licensed." />
+  <meta name="twitter:image" content="https://stepedro83.github.io/PaperStreetAI/assets/og-card.png" />
+
+  <!-- Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "PaperStreetAI",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Linux, macOS, Docker",
+    "softwareVersion": "0.3.0",
+    "license": "https://opensource.org/licenses/MIT",
+    "url": "https://stepedro83.github.io/PaperStreetAI/",
+    "codeRepository": "https://github.com/stepedro83/PaperStreetAI",
+    "description": "A security-first, zero-token-first Personal AI Homelab and Compiled LLM Knowledge Graph built with a zero-dependency Python stdlib core and hardened Docker Compose stack."
+  }
+  </script>
+
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="PaperStreetAI Home">
+        <img class="brand-mark" src="assets/favicon.svg" alt="" width="30" height="30" />
+        <span>PaperStreetAI</span>
+        <span class="version-pill">v0.3.0</span>
+      </a>
+
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links" id="nav-links">
+          <li><a href="#showcase">Showcase</a></li>
+          <li><a href="#why">Why</a></li>
+          <li><a href="#security">Security</a></li>
+          <li><a href="#architecture">Architecture</a></li>
+          <li><a href="#install">Install</a></li>
+          <li><a href="#clis">CLIs</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="gh-btn" href="https://github.com/stepedro83/PaperStreetAI" target="_blank" rel="noopener noreferrer">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+          </svg>
+          <span class="gh-label">GitHub</span>
+          <span class="gh-stars" aria-label="GitHub stars">★ <span id="gh-stars-count">Star</span></span>
+        </a>
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="nav-links">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="eyebrow">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
+          <span>v0.3.0 Released • MIT License • Zero PyPI Core Dependencies</span>
+        </div>
+
+        <h1>Your Private AI Homelab,<br /><span class="grad-text">Compiled into Git Markdown.</span></h1>
+        <p class="hero-tagline">“First rule of self-hosting: your private data never leaves Paper Street.”</p>
+        <p class="hero-sub">
+          Distill emails, chats, Drive docs, and OCR scans into a <strong>plain Git-versioned Knowledge Graph</strong>.
+          Run deterministic tasks at <strong>0 LLM tokens</strong>, route inference across local GPUs and cloud CLIs, and lock down every bridge with kernel <strong>:ro</strong> isolation.
+        </p>
+
+        <div class="hero-ctas">
+          <button class="btn btn-primary" type="button" data-copy-target="agent-prompt-code">🤖 Copy AI Agent Install Prompt</button>
+          <a class="btn btn-secondary" id="jump-demo" href="#install">⚡ 30-Second Demo</a>
+          <a class="btn btn-ghost" href="https://github.com/stepedro83/PaperStreetAI" target="_blank" rel="noopener noreferrer">★ Star on GitHub</a>
+        </div>
+
+        <div class="stats-bar" aria-label="Key specifications">
+          <div class="stat-card">
+            <div class="stat-val ok">0</div>
+            <div class="stat-lbl">PyPI Core Dependencies (Pure stdlib)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val pink">0 Tokens</div>
+            <div class="stat-lbl">OCR, Briefing, Prune &amp; Git Sync</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val sky">:ro</div>
+            <div class="stat-lbl">Kernel SQLite &amp; tmpfs Isolation</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val rose">1-Tap</div>
+            <div class="stat-lbl">HMAC-SHA256 Outbound Guard</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Screenshot Showcase -->
+    <section id="showcase">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Interactive Tour</span>
+          <h2>One Single-File Dashboard. Zero Frontend Bloat.</h2>
+          <p>Built in plain Python, HTML, CSS, and canvas JS — gzip-compressed, mobile-ready PWA, and instant even on low-power NAS hardware.</p>
+        </div>
+
+        <div class="showcase-tabs" role="tablist" aria-label="Product screenshots">
+          <button class="showcase-tab" role="tab" type="button" aria-selected="true" data-shot-idx="0">💬 Chat &amp; Status</button>
+          <button class="showcase-tab" role="tab" type="button" aria-selected="false" data-shot-idx="1">🕸️ Knowledge Graph</button>
+          <button class="showcase-tab" role="tab" type="button" aria-selected="false" data-shot-idx="2">📝 Markdown Note</button>
+          <button class="showcase-tab" role="tab" type="button" aria-selected="false" data-shot-idx="3">⚡ Hybrid Routing</button>
+        </div>
+
+        <div class="browser-frame">
+          <div class="browser-chrome">
+            <div class="chrome-dots" aria-hidden="true">
+              <span style="background:#fb7185"></span>
+              <span style="background:#f59e0b"></span>
+              <span style="background:#34d399"></span>
+            </div>
+            <div class="chrome-url" id="showcase-url">https://paperstreet.local/dashboard#chat</div>
+            <button class="zoom-btn" id="zoom-btn" type="button">⤢ Zoom</button>
+          </div>
+          <div class="browser-stage" id="showcase-stage" title="Click to enlarge screenshot">
+            <img id="showcase-img" src="screenshots/dashboard-marla.png" alt="PaperStreetAI Dashboard showing Marla chat, action items, token quota, and live service badges" width="1280" height="800" />
+          </div>
+          <div class="showcase-caption">
+            <strong id="showcase-title">Marla Chat, Action Items &amp; Live Service Badges</strong>
+            <span id="showcase-desc">Synced with Telegram Bridge, deterministic open urgents, local GPU status, and granular MCP badges.</span>
+          </div>
+        </div>
+
+        <p class="zero-pii-note">Captured directly from the zero-credential <code>demo-wiki</code> sandbox — 100% synthetic data, zero personal info.</p>
+      </div>
+    </section>
+
+    <!-- Why PaperStreetAI -->
+    <section id="why">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Why PaperStreetAI</span>
+          <h2>Stop Handing Black-Box Agents the Keys to Your Life.</h2>
+          <p>Most personal AI setups burn tokens on boilerplate and store your memory in opaque vector DBs. PaperStreetAI flips the architecture.</p>
+        </div>
+
+        <div class="compare-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Dimension</th>
+                <th>Typical Personal AI Stack</th>
+                <th class="col-psai">🫧 PaperStreetAI</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col-dim">Memory</td>
+                <td class="col-old">Raw PDFs &amp; chats dumped into a heavy black-box vector database you cannot read or audit.</td>
+                <td class="col-psai"><strong>Compiled Git Markdown</strong> with <code>[[wikilinks]]</code>, YAML frontmatter, and local hybrid RAG.</td>
+              </tr>
+              <tr>
+                <td class="col-dim">Token Spend</td>
+                <td class="col-old">Calls paid LLM APIs for OCR, morning summaries, cleanup, and idle heartbeats.</td>
+                <td class="col-psai"><strong>Zero-token first:</strong> local Tesseract OCR, Morning Briefing, pruning, nightly reset &amp; Git sync cost 0 tokens.</td>
+              </tr>
+              <tr>
+                <td class="col-dim">Security Model</td>
+                <td class="col-old">One mega-container with full read/write DB mounts, <code>.env</code> secrets, and unguarded outbound messaging.</td>
+                <td class="col-psai"><strong>Defense-in-depth:</strong> <code>:ro</code> SQLite mounts, isolated workers without <code>.env</code>, <code>tmpfs</code> MCPs &amp; 1-tap HMAC approvals.</td>
+              </tr>
+              <tr>
+                <td class="col-dim">Compute Lock-in</td>
+                <td class="col-old">Hardcoded to a single cloud vendor API — breaks offline or racks up surprise bills.</td>
+                <td class="col-psai"><strong>Hybrid GPU ↔ Cloud:</strong> Ollama/Strata/vLLM with Wake-on-LAN auto-wake plus fallback to <code>agy</code>, <code>claude</code>, or <code>codex</code>.</td>
+              </tr>
+              <tr>
+                <td class="col-dim">Core Bloat</td>
+                <td class="col-old">Dozens of fragile PyPI packages, Node build pipelines, and heavy SPA bundles.</td>
+                <td class="col-psai"><strong>Pure Python stdlib core</strong> (0 external deps) &amp; single-file dashboard that runs smoothly anywhere.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Pillars Bento Grid -->
+    <section id="security">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Built for Paranoid Self-Hosters</span>
+          <h2>Four Pillars. Zero Compromises.</h2>
+          <p>Every layer is engineered to stay inspectable, cheap to run, and safe even when processing untrusted emails and chats.</p>
+        </div>
+
+        <div class="bento-grid">
+          <!-- Pillar 1 -->
+          <article class="bento-card">
+            <div class="bento-icon" aria-hidden="true">🧠</div>
+            <h3>Compiled Wiki &amp; Auto-Pruning</h3>
+            <p>Incoming signals from Gmail, Google Drive, WhatsApp, Telegram DMs, and OCR scans distill into clean Markdown notes you own forever.</p>
+            <ul class="feature-list">
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>Plain vault layout: <code>entities/</code>, <code>concepts/</code>, <code>sources/</code>, <code>syntheses/</code></span></li>
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>Interactive Canvas Knowledge Graph with golden RAG highlights</span></li>
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>Deterministic expired-item &amp; duplicate pruning via <code>paperstreet-prune-urgent</code></span></li>
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>Configurable <code>WIKI_LANGUAGE</code> (English, Italian, German, French, etc.)</span></li>
+            </ul>
+          </article>
+
+          <!-- Pillar 2 -->
+          <article class="bento-card">
+            <div class="bento-icon" aria-hidden="true">🛡️</div>
+            <h3>Defense-in-Depth Security</h3>
+            <p>Untrusted external messages never touch privileged tools or raw secrets — enforced by Docker mounts and cryptographic checks.</p>
+            <ul class="feature-list">
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>WhatsApp &amp; Telegram User DM SQLite stores mounted <strong>read-only (<code>:ro</code>)</strong> at the kernel level</span></li>
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>Isolated MTProto session: <code>/app/session</code> stays RW-only inside <code>telegram-user-bridge</code></span></li>
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>Workers (<code>cron</code>, <code>event-watcher</code>) run with no <code>env_file: .env</code> &amp; stripped <code>tmpfs</code> MCP configs</span></li>
+              <li><span class="check-badge" aria-hidden="true">✓</span><span><strong>1-tap HMAC-SHA256</strong> Telegram inline confirmation &amp; mandatory AI outbound prefix</span></li>
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>Unicode &amp; prompt-injection sanitizer (<code>scripts/sanitize.py</code>) with randomized XML boundaries</span></li>
+            </ul>
+          </article>
+
+          <!-- Pillar 3 -->
+          <article class="bento-card">
+            <div class="bento-icon" aria-hidden="true">⚡</div>
+            <h3>Hybrid Local GPU ↔ Cloud Routing</h3>
+            <p>Keep private batch jobs on your sleeping GPU rig via Wake-on-LAN, and seamlessly fall back to cloud CLIs when needed.</p>
+            <div class="routing-explorer" aria-label="Interactive LLM routing mode explorer">
+              <div class="routing-pills" role="group" aria-label="Choose routing mode">
+                <button class="route-btn" type="button" data-route-mode="local" aria-pressed="false">local</button>
+                <button class="route-btn" type="button" data-route-mode="auto" aria-pressed="true">auto</button>
+                <button class="route-btn" type="button" data-route-mode="cloud_first" aria-pressed="false">cloud_first</button>
+                <button class="route-btn" type="button" data-route-mode="cloud" aria-pressed="false">cloud</button>
+              </div>
+              <div class="routing-detail">
+                <div class="route-kv"><span>Primary Backend</span><strong id="route-primary">Local GPU (LLM_SERVER_ADDRESS)</strong></div>
+                <div class="route-kv"><span>Wake-on-LAN Relay</span><strong id="route-wol">Yes — auto-wakes before routing</strong></div>
+                <div class="route-kv"><span>Fallback Path</span><strong id="route-fallback">Cloud CLI (agy / claude / codex)</strong></div>
+                <div class="route-kv"><span>Best For</span><strong id="route-best">Daily homelab use with high availability</strong></div>
+              </div>
+            </div>
+            <ul class="feature-list">
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>Full tool-calling parity (<code>paperstreet.tools</code>): Wiki RAG, HA, Google, WA, SearXNG, SIP</span></li>
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>Host-network micro-relay (<code>paperstreet-wol-relay</code>) wakes GPUs from Docker bridge</span></li>
+            </ul>
+          </article>
+
+          <!-- Pillar 4 -->
+          <article class="bento-card">
+            <div class="bento-icon" aria-hidden="true">💸</div>
+            <h3>Zero-Token Automation First</h3>
+            <p>Save your quota for real reasoning. Every repeatable homelab chore runs locally with deterministic Python &amp; shell pipelines.</p>
+            <ul class="feature-list">
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>Local multi-language <strong>Tesseract OCR</strong> (<code>ita+eng+deu+fra</code>) — 0 tokens</span></li>
+              <li><span class="check-badge" aria-hidden="true">✓</span><span><strong>Morning Briefing</strong> combining Calendar, open urgents &amp; Home Assistant — 0 tokens</span></li>
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>Nightly context auto-reset keeps chat history visible while resetting model tokens</span></li>
+              <li><span class="check-badge" aria-hidden="true">✓</span><span>Self-hosted SearXNG MCP with SSRF-safe page fetching &amp; optional Tidal→Lidarr sync</span></li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture Diagram -->
+    <section id="architecture">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">System Architecture</span>
+          <h2>Strict Privilege Boundaries by Design.</h2>
+          <p>Interactive services live behind your reverse proxy + 2FA; untrusted event watchers and cron jobs run in isolated worker containers with zero access to privileged MCPs or <code>.env</code> secrets.</p>
+        </div>
+
+        <div class="arch-card">
+          <svg class="arch-svg" viewBox="0 0 1080 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arch-title arch-desc">
+            <title id="arch-title">PaperStreetAI Architecture Diagram</title>
+            <desc id="arch-desc">Data flows from Channels into Trusted Interactive containers and Isolated Workers, through a Hybrid LLM Router connecting Local GPU and Cloud backends, backed by a Git Markdown Wiki and read-only SQLite messaging bridges.</desc>
+            <defs>
+              <marker id="arrow-pink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f472b6"/>
+              </marker>
+              <marker id="arrow-sky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+              </marker>
+              <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+              </marker>
+            </defs>
+
+            <!-- Zone backgrounds -->
+            <rect x="16" y="20" width="180" height="380" rx="16" fill="rgba(29,17,25,0.72)" stroke="rgba(244,114,182,0.22)" stroke-width="1.2"/>
+            <text x="106" y="48" text-anchor="middle" fill="#f472b6" font-size="11" font-weight="700" letter-spacing="1.4">CHANNELS</text>
+
+            <rect x="228" y="20" width="320" height="184" rx="16" fill="rgba(52,211,153,0.06)" stroke="rgba(52,211,153,0.34)" stroke-width="1.2"/>
+            <text x="388" y="46" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700" letter-spacing="1.2">TRUSTED INTERACTIVE (FULL MCPs)</text>
+
+            <rect x="228" y="220" width="320" height="180" rx="16" fill="rgba(245,158,11,0.06)" stroke="rgba(245,158,11,0.34)" stroke-width="1.2"/>
+            <text x="388" y="246" text-anchor="middle" fill="#f59e0b" font-size="11" font-weight="700" letter-spacing="1.2">ISOLATED WORKERS (NO .env / NO HA)</text>
+
+            <rect x="580" y="20" width="212" height="380" rx="16" fill="rgba(244,114,182,0.06)" stroke="rgba(244,114,182,0.32)" stroke-width="1.2"/>
+            <text x="686" y="48" text-anchor="middle" fill="#f472b6" font-size="11" font-weight="700" letter-spacing="1.2">HYBRID ROUTING</text>
+
+            <rect x="824" y="20" width="240" height="380" rx="16" fill="rgba(56,189,248,0.06)" stroke="rgba(56,189,248,0.3)" stroke-width="1.2"/>
+            <text x="944" y="48" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="700" letter-spacing="1.2">SINGLE SOURCE OF TRUTH</text>
+
+            <!-- Channels boxes -->
+            <rect x="34" y="76" width="144" height="62" rx="10" fill="#1b0f17" stroke="rgba(244,114,182,0.36)"/>
+            <text x="106" y="103" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">Web / PWA</text>
+            <text x="106" y="122" text-anchor="middle" fill="#b89aab" font-size="11">Reverse Proxy + 2FA</text>
+
+            <rect x="34" y="168" width="144" height="62" rx="10" fill="#1b0f17" stroke="rgba(244,114,182,0.36)"/>
+            <text x="106" y="195" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">Telegram Bot</text>
+            <text x="106" y="214" text-anchor="middle" fill="#b89aab" font-size="11">1-Tap HMAC Confirm</text>
+
+            <rect x="34" y="260" width="144" height="62" rx="10" fill="#1b0f17" stroke="rgba(244,114,182,0.36)"/>
+            <text x="106" y="287" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">Voice / Mobile</text>
+            <text x="106" y="306" text-anchor="middle" fill="#b89aab" font-size="11">TTS • STT • SIP</text>
+
+            <!-- Trusted Interactive boxes -->
+            <rect x="248" y="64" width="280" height="54" rx="10" fill="#1b0f17" stroke="rgba(52,211,153,0.45)"/>
+            <text x="388" y="88" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">Dashboard + Canvas Graph</text>
+            <text x="388" y="106" text-anchor="middle" fill="#b89aab" font-size="11">Shared Chat • Preflight • RAG Viewer</text>
+
+            <rect x="248" y="132" width="280" height="54" rx="10" fill="#1b0f17" stroke="rgba(52,211,153,0.45)"/>
+            <text x="388" y="156" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">Telegram Bridge</text>
+            <text x="388" y="174" text-anchor="middle" fill="#b89aab" font-size="11">2-Way Sync • Holds Send Confirm Secret</text>
+
+            <!-- Isolated Workers boxes -->
+            <rect x="248" y="264" width="280" height="54" rx="10" fill="#1b0f17" stroke="rgba(245,158,11,0.45)"/>
+            <text x="388" y="288" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">Event Watcher</text>
+            <text x="388" y="306" text-anchor="middle" fill="#b89aab" font-size="11">WA • TG DMs • Gmail • Sanitized XML</text>
+
+            <rect x="248" y="330" width="280" height="54" rx="10" fill="#1b0f17" stroke="rgba(245,158,11,0.45)"/>
+            <text x="388" y="354" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">Supercronic</text>
+            <text x="388" y="372" text-anchor="middle" fill="#b89aab" font-size="11">Backfill • Weaver • Briefing • Prune</text>
+
+            <!-- Hybrid Routing boxes -->
+            <rect x="598" y="76" width="176" height="72" rx="10" fill="#1b0f17" stroke="rgba(244,114,182,0.5)"/>
+            <text x="686" y="104" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">LLM Router</text>
+            <text x="686" y="122" text-anchor="middle" fill="#f9a8d4" font-size="11">local • auto • cloud_first</text>
+            <text x="686" y="137" text-anchor="middle" fill="#b89aab" font-size="10">paperstreet.tools parity</text>
+
+            <rect x="598" y="182" width="176" height="68" rx="10" fill="#1b0f17" stroke="rgba(52,211,153,0.45)"/>
+            <text x="686" y="210" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">Local GPU</text>
+            <text x="686" y="229" text-anchor="middle" fill="#b89aab" font-size="11">Ollama / Strata + WoL Relay</text>
+
+            <rect x="598" y="284" width="176" height="68" rx="10" fill="#1b0f17" stroke="rgba(251,113,133,0.45)"/>
+            <text x="686" y="312" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">Cloud CLIs / API</text>
+            <text x="686" y="331" text-anchor="middle" fill="#b89aab" font-size="11">agy • Claude • Codex • API</text>
+
+            <!-- Data boxes -->
+            <rect x="842" y="76" width="204" height="66" rx="10" fill="#1b0f17" stroke="rgba(56,189,248,0.45)"/>
+            <text x="944" y="104" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">Git Markdown Wiki</text>
+            <text x="944" y="124" text-anchor="middle" fill="#b89aab" font-size="11">[[wikilinks]] + Hybrid RAG</text>
+
+            <rect x="842" y="160" width="204" height="62" rx="10" fill="#1b0f17" stroke="rgba(56,189,248,0.4)"/>
+            <text x="944" y="187" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">WhatsApp Bridge</text>
+            <text x="944" y="206" text-anchor="middle" fill="#38bdf8" font-size="11">:ro SQLite • HMAC Send</text>
+
+            <rect x="842" y="238" width="204" height="62" rx="10" fill="#1b0f17" stroke="rgba(56,189,248,0.4)"/>
+            <text x="944" y="265" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">TG User Bridge</text>
+            <text x="944" y="284" text-anchor="middle" fill="#38bdf8" font-size="11">:ro DM SQLite • Isolated Auth</text>
+
+            <rect x="842" y="316" width="204" height="62" rx="10" fill="#1b0f17" stroke="rgba(56,189,248,0.4)"/>
+            <text x="944" y="343" text-anchor="middle" fill="#fdf2f8" font-size="13" font-weight="700">SearXNG MCP</text>
+            <text x="944" y="362" text-anchor="middle" fill="#b89aab" font-size="11">Private Web + SSRF Guard</text>
+
+            <!-- Connectors -->
+            <line x1="178" y1="107" x2="246" y2="91" stroke="#f472b6" stroke-width="1.8" marker-end="url(#arrow-pink)"/>
+            <line x1="178" y1="199" x2="246" y2="159" stroke="#f472b6" stroke-width="1.8" marker-end="url(#arrow-pink)"/>
+            <line x1="178" y1="291" x2="246" y2="108" stroke="#f472b6" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrow-pink)"/>
+
+            <!-- Shared chat vertical sync -->
+            <line x1="388" y1="118" x2="388" y2="132" stroke="#34d399" stroke-width="1.6"/>
+            <!-- /ai delegate from Watcher to Dashboard (left edge) -->
+            <path d="M 248 291 L 236 291 L 236 91 L 246 91" fill="none" stroke="#34d399" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow-green)"/>
+
+            <!-- Core -> Router -->
+            <line x1="528" y1="91" x2="596" y2="104" stroke="#f472b6" stroke-width="1.8" marker-end="url(#arrow-pink)"/>
+            <line x1="528" y1="159" x2="596" y2="118" stroke="#f472b6" stroke-width="1.8" marker-end="url(#arrow-pink)"/>
+            <line x1="528" y1="291" x2="596" y2="132" stroke="#f472b6" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrow-pink)"/>
+            <line x1="528" y1="357" x2="596" y2="142" stroke="#f472b6" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#arrow-pink)"/>
+
+            <!-- Router -> Local / Cloud -->
+            <line x1="686" y1="148" x2="686" y2="180" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrow-green)"/>
+            <path d="M 626 148 L 626 164 L 588 164 L 588 318 L 596 318" fill="none" stroke="#fb7185" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-pink)"/>
+
+            <!-- Router -> Wiki & Data -->
+            <line x1="774" y1="109" x2="840" y2="109" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrow-sky)"/>
+            <path d="M 774 128 L 806 128 L 806 191 L 840 191" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arrow-sky)"/>
+            <path d="M 806 191 L 806 269 L 840 269" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arrow-sky)"/>
+            <path d="M 806 269 L 806 347 L 840 347" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arrow-sky)"/>
+          </svg>
+        </div>
+
+        <div class="arch-legend" aria-hidden="true">
+          <span class="legend-item"><i class="legend-swatch" style="background:#34d399"></i>Trusted Interactive (Full MCPs)</span>
+          <span class="legend-item"><i class="legend-swatch" style="background:#f59e0b"></i>Isolated Workers (No <code>.env</code> / No HA / No WA-Send)</span>
+          <span class="legend-item"><i class="legend-swatch" style="background:#f472b6"></i>Hybrid LLM Routing</span>
+          <span class="legend-item"><i class="legend-swatch" style="background:#38bdf8"></i>Kernel <code>:ro</code> Stores &amp; Git Vault</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Install Section -->
+    <section id="install">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Get Started in 60 Seconds</span>
+          <h2>Install with Your AI Agent — or Click Around First.</h2>
+          <p>Hand the prompt straight to Antigravity, Claude Code, Codex, OpenCode, or Cursor — or launch the zero-credential demo in one command.</p>
+        </div>
+
+        <div class="install-card">
+          <div class="install-tabs" role="tablist" aria-label="Installation options">
+            <button class="install-tab" role="tab" type="button" aria-selected="true" data-install-tab="agent">🤖 AI Agent Prompt (Recommended)</button>
+            <button class="install-tab" role="tab" type="button" aria-selected="false" data-install-tab="docker">🐳 Full Docker Stack</button>
+            <button class="install-tab" role="tab" type="button" aria-selected="false" data-install-tab="demo">⚡ 30-Second Demo</button>
+            <button class="install-tab" role="tab" type="button" aria-selected="false" data-install-tab="pip">📦 Standalone pip</button>
+          </div>
+
+          <div class="install-panel" role="tabpanel" data-install-panel="agent">
+            <div class="install-meta">
+              <p><strong>Paste into any coding agent</strong> — it asks 4 quick questions, configures <code>.env</code> securely, and verifies health.</p>
+              <button class="copy-btn" type="button" data-copy-target="agent-prompt-code">Copy Prompt</button>
+            </div>
+            <pre class="code-box" id="agent-prompt-code">Install and configure PaperStreetAI (https://github.com/stepedro83/PaperStreetAI) for my environment.
+
+Follow these steps:
+1. Ask me 4 quick questions before writing any config:
+   - Do I want the 30-second zero-credentials demo, the standalone Python package (`paperstreet-ai`), or the full Docker homelab stack?
+   - Where should my Git-backed `knowledge-wiki` live?
+   - Which LLM backend do I want to use (`ollama` / `openai-compat` local GPU, `agy`, `claude`, `codex`, or hybrid local+cloud with fallback)?
+   - Which optional integrations should be enabled (Telegram Bot, Telegram User DM-only bridge, Home Assistant, Gmail/Calendar/Drive, WhatsApp read-only, SearXNG web search, Wake-on-LAN GPU wake)?
+2. Clone the repo (or install the package with `pip install --no-deps git+https://github.com/stepedro83/PaperStreetAI.git`).
+3. Create `.env` from `.env.example` with `chmod 600 .env`, filling in only the integrations I chose — NEVER print or commit secrets.
+4. Start the stack (or demo) and verify end-to-end health:
+   - `python3 -c "import paperstreet, paperstreet.tools; print('OK')"`
+   - `paperstreet-prune-urgent --dry-run`
+   - `paperstreet-briefing --dry-run`
+5. Report the live dashboard URL and a short summary of what's active.</pre>
+            <p class="install-tip">Already have a homelab repo? Install just the core library via <code>uv pip install --system --no-deps git+https://github.com/stepedro83/PaperStreetAI.git</code> to stay 100% deduplicated.</p>
+          </div>
+
+          <div class="install-panel" role="tabpanel" data-install-panel="docker" hidden>
+            <div class="install-meta">
+              <p><strong>Self-contained Docker Compose stack</strong> with optional profiles, <code>WIKI_LANGUAGE</code>, and NAS <code>PUID</code>/<code>PGID</code> support.</p>
+              <button class="copy-btn" type="button" data-copy-target="docker-install-code">Copy Commands</button>
+            </div>
+            <pre class="code-box nowrap" id="docker-install-code">git clone https://github.com/stepedro83/PaperStreetAI.git && cd PaperStreetAI
+cp .env.example .env && chmod 600 .env
+
+# Core stack (Dashboard + Supercronic + SearXNG)
+docker compose up -d --build
+
+# Or enable optional profiles (pick any subset)
+docker compose --profile telegram --profile telegram-user \
+  --profile whatsapp --profile watcher --profile wol up -d --build</pre>
+            <p class="install-tip">All Dockerfiles and Compose configs are validated in GitHub Actions CI on every push.</p>
+          </div>
+
+          <div class="install-panel" role="tabpanel" data-install-panel="demo" hidden>
+            <div class="install-meta">
+              <p><strong>Zero credentials required.</strong> Explore the live Knowledge Graph, Marla chat UI, and self-documenting vault.</p>
+              <button class="copy-btn" type="button" data-copy-target="demo-install-code">Copy Commands</button>
+            </div>
+            <pre class="code-box nowrap" id="demo-install-code">git clone https://github.com/stepedro83/PaperStreetAI.git && cd PaperStreetAI
+docker compose -f docker-compose.demo.yml up --build
+
+# Open http://127.0.0.1:8088 → Knowledge Base</pre>
+            <p class="install-tip">Everything in the demo reads from <code>demo-wiki/</code> — safe to run on any laptop.</p>
+          </div>
+
+          <div class="install-panel" role="tabpanel" data-install-panel="pip" hidden>
+            <div class="install-meta">
+              <p><strong>Zero external Python dependencies.</strong> Install the pure-stdlib library and 7 CLIs anywhere with Python 3.10+.</p>
+              <button class="copy-btn" type="button" data-copy-target="pip-install-code">Copy Commands</button>
+            </div>
+            <pre class="code-box nowrap" id="pip-install-code">pip install --no-deps git+https://github.com/stepedro83/PaperStreetAI.git
+
+# Sanity check
+python3 -c "import paperstreet, paperstreet.tools; print('OK')"
+paperstreet-briefing --dry-run
+paperstreet-prune-urgent --dry-run</pre>
+            <p class="install-tip">Pin a tagged release like <code>@v0.3.0</code> for reproducible homelab image builds.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Backends & CLIs -->
+    <section id="clis">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Composable Tooling</span>
+          <h2>Any LLM Backend. Seven Zero-Dep CLIs.</h2>
+          <p>Swap models with a single environment variable, or drop the CLI tools straight into your existing cron jobs and containers.</p>
+        </div>
+
+        <div class="backends-grid">
+          <div class="panel-card">
+            <h3>Supported <code>LLM_RUNNER</code> Backends</h3>
+            <p>Unified interface across interactive chat, event watcher, cron jobs, backfill, and graph weaving.</p>
+            <table class="runner-table">
+              <thead>
+                <tr>
+                  <th>Value</th>
+                  <th>Backend</th>
+                  <th>Highlights</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>agy</code></td>
+                  <td>Antigravity CLI</td>
+                  <td>Default runner across all services</td>
+                </tr>
+                <tr>
+                  <td><code>claude</code></td>
+                  <td>Claude Code CLI</td>
+                  <td>JSON output, session resume &amp; secret stripping</td>
+                </tr>
+                <tr>
+                  <td><code>codex</code></td>
+                  <td>OpenAI Codex CLI</td>
+                  <td><code>codex exec</code> across Telegram, Watcher &amp; Cron</td>
+                </tr>
+                <tr>
+                  <td><code>ollama</code> / <code>openai-compat</code></td>
+                  <td>Any OpenAI HTTP endpoint</td>
+                  <td>Self-hosted vLLM, llama.cpp, Strata, OpenRouter</td>
+                </tr>
+                <tr>
+                  <td><code>local</code> / <code>auto</code> / <code>cloud_first</code></td>
+                  <td>Hybrid GPU Router</td>
+                  <td>Wake-on-LAN + seamless cloud fallback</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="panel-card">
+            <h3>7 Bundled CLI Entry Points</h3>
+            <p>Installed automatically by <code>paperstreet-ai</code> — zero third-party packages required.</p>
+            <div class="cli-list">
+              <div class="cli-item">
+                <code>paperstreet-briefing</code>
+                <p>Zero-token Morning Briefing combining Calendar, open urgents &amp; Home Assistant.</p>
+              </div>
+              <div class="cli-item">
+                <code>paperstreet-prune-urgent</code>
+                <p>Deterministically removes expired (&gt;2d) &amp; duplicate items from <code>urgent-action-items.md</code>.</p>
+              </div>
+              <div class="cli-item">
+                <code>paperstreet-backfill</code>
+                <p>Local LLM backfill for Gmail, Google Drive, WhatsApp &amp; Telegram DM SQLite (<code>:ro</code>).</p>
+              </div>
+              <div class="cli-item">
+                <code>paperstreet-weave</code>
+                <p>Knowledge Graph weaver linking entities, concepts, sources &amp; upcoming deadlines.</p>
+              </div>
+              <div class="cli-item">
+                <code>paperstreet-searxng-mcp</code>
+                <p>Stdio MCP server for self-hosted SearXNG web search + SSRF-safe page fetching.</p>
+              </div>
+              <div class="cli-item">
+                <code>paperstreet-wol-relay</code>
+                <p>Host-network Wake-on-LAN HTTP micro-relay for Docker bridge containers.</p>
+              </div>
+              <div class="cli-item">
+                <code>paperstreet-llm-ctl</code>
+                <p>Health-check or wake any local OpenAI-compatible GPU server via <code>LLM_SERVER_ADDRESS</code>.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section>
+      <div class="container">
+        <div class="cta-banner">
+          <h2>Ready to Own Your AI Memory?</h2>
+          <p>Spin up the 30-second demo, hand the agent prompt to your favorite coding CLI, or browse the self-documenting <code>demo-wiki/</code> vault on GitHub.</p>
+          <div class="cta-actions">
+            <a class="btn btn-primary" href="https://github.com/stepedro83/PaperStreetAI" target="_blank" rel="noopener noreferrer">★ Star on GitHub</a>
+            <a class="btn btn-secondary" href="https://github.com/stepedro83/PaperStreetAI/tree/main/demo-wiki" target="_blank" rel="noopener noreferrer">Explore demo-wiki/</a>
+            <a class="btn btn-ghost" href="https://github.com/stepedro83/PaperStreetAI/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Read SECURITY.md</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>🫧 <strong>PaperStreetAI</strong> • v0.3.0 • MIT License — Built for the self-hosted community.</div>
+      <div class="footer-links">
+        <a href="https://github.com/stepedro83/PaperStreetAI" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/stepedro83/PaperStreetAI/tags" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/stepedro83/PaperStreetAI/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a>
+        <a href="https://github.com/stepedro83/PaperStreetAI/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Contributing</a>
+        <a href="https://github.com/stepedro83/PaperStreetAI/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Screenshot viewer">
+    <button class="lb-btn lb-close" id="lb-close" type="button" aria-label="Close screenshot viewer">×</button>
+    <button class="lb-btn lb-prev" id="lb-prev" type="button" aria-label="Previous screenshot">‹</button>
+    <button class="lb-btn lb-next" id="lb-next" type="button" aria-label="Next screenshot">›</button>
+    <div class="lightbox-inner">
+      <img class="lightbox-img" id="lightbox-img" src="screenshots/dashboard-marla.png" alt="" />
+      <div class="lightbox-caption" id="lightbox-caption"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

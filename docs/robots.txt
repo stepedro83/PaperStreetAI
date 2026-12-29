@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://stepedro83.github.io/PaperStreetAI/sitemap.xml

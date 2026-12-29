@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PaperStreetAI">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#24111d"/>
+      <stop offset="100%" stop-color="#140b11"/>
+    </linearGradient>
+    <radialGradient id="bubble" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#fdf2f8" stop-opacity="0.95"/>
+      <stop offset="38%" stop-color="#f472b6" stop-opacity="0.65"/>
+      <stop offset="80%" stop-color="#fb7185" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f472b6" stop-opacity="0.05"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)" stroke="#f472b6" stroke-opacity="0.45" stroke-width="2"/>
+  <circle cx="32" cy="32" r="20" fill="url(#bubble)" stroke="#f472b6" stroke-opacity="0.6" stroke-width="1.5"/>
+  <g stroke="#fdf2f8" stroke-opacity="0.7" stroke-width="1.8" stroke-linecap="round">
+    <line x1="23" y1="36" x2="34" y2="23"/>
+    <line x1="34" y1="23" x2="42" y2="36"/>
+    <line x1="23" y1="36" x2="42" y2="36"/>
+  </g>
+  <g filter="url(#glow)">
+    <circle cx="34" cy="23" r="4.2" fill="#fdf2f8"/>
+    <circle cx="23" cy="36" r="3.6" fill="#f472b6"/>
+    <circle cx="42" cy="36" r="3.6" fill="#fb7185"/>
+  </g>
+  <ellipse cx="25" cy="20" rx="6" ry="2.6" transform="rotate(-32 25 20)" fill="#fdf2f8" fill-opacity="0.45"/>
+</svg>
