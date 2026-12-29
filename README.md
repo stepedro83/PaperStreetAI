@@ -253,7 +253,8 @@ Open **`http://127.0.0.1:8088`** → **Knowledge Base**.
 
 ## 📚 Self-Documenting Vault (`demo-wiki/`)
 
-- [`architecture.md`](demo-wiki/wiki/concepts/architecture.md) — Container isolation, `:ro` mounts, `tmpfs` MCP configs, prompt-injection boundaries.
+- [`architecture.md`](demo-wiki/wiki/concepts/architecture.md) — Container isolation, `:ro` mounts, isolated Telegram sessions, 1-tap HMAC approvals, `tmpfs` MCP configs, prompt-injection boundaries.
+- [`integrations-cookbook.md`](demo-wiki/wiki/concepts/integrations-cookbook.md) — Copy-ready blueprints for work & home: Docker profiles, Google Workspace, GitHub, SearXNG, Brave CDP, Home Assistant, Frigate, zero-cloud car GPS tracking, `*arr` + Jellyfin, voice/SIP, printing & 2FA edge security.
 - [`getting-started.md`](demo-wiki/wiki/concepts/getting-started.md) — Demo mode, `.env` configuration, and first run.
 - [`operations-and-patching.md`](demo-wiki/wiki/concepts/operations-and-patching.md) — Day-2 ops, upgrades, safe patching, Git backups, local OCR backfill.
 - [`extending-and-plugins.md`](demo-wiki/wiki/concepts/extending-and-plugins.md) — Adding MCP servers, ingestion sources, 0-token cron jobs, and custom LLM providers.

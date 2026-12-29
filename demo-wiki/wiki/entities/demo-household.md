@@ -9,6 +9,6 @@ tags: [demo, entity, smart-home]
 
 Fictional household profile used to showcase how PaperStreetAI connects entities, sources, and Home Assistant sensors.
 
-- **Related Sources:** [[sources/demo-whatsapp-sample|Demo WhatsApp Thread]], [[sources/demo-gmail-sample|Demo Gmail Thread]], [[sources/demo-drive-ocr-sample|Demo Scanned PDF]]
-- **Sample Home Assistant Entity:** `sensor.living_room_temperature`
-- **Documentation:** [[concepts/architecture|Architecture & Security Model]]
+- **Related Sources:** [[sources/demo-whatsapp-sample|Demo WhatsApp Thread]], [[sources/demo-telegram-dm-sample|Demo Telegram DM Thread]], [[sources/demo-gmail-sample|Demo Gmail Thread]], [[sources/demo-drive-ocr-sample|Demo Scanned PDF]]
+- **Sample Home Assistant Entities:** `sensor.living_room_temperature`, `device_tracker.demo_car_parking`
+- **Documentation:** [[concepts/architecture|Architecture & Security Model]] · [[concepts/integrations-cookbook|Integrations Cookbook]]
