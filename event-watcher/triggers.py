@@ -15,6 +15,22 @@ from sanitize import sanitize_text, wrap_untrusted
 HOME = os.path.expanduser("~")
 VOICE_CALL_SCRIPT = os.path.join(SCRIPTS_DIR, "voice_call.py")
 ESCALATION_PHONE = (os.environ.get("VOICE_ALLOWED_CALLERS", "").split(",")[0] or "").strip()
+# Pop internal delegation token at import time so untrusted agy subprocesses never inherit it
+_DASHBOARD_API_TOKEN = os.environ.pop("MOBILE_API_TOKEN", "").strip()
+_STRIP_SECRET_ENV_KEYS = (
+    "HA_TOKEN",
+    "MOBILE_API_TOKEN",
+    "TELEGRAM_BOT_TOKEN",
+    "TG_API_HASH",
+    "TG_API_ID",
+    "GOOGLE_OAUTH_CLIENT_SECRET",
+    "SEND_CONFIRM_SECRET",
+    "GEMINI_API_KEY",
+    "SIP_PASSWORD",
+    "RADARR_API_KEY",
+    "SONARR_API_KEY",
+    "LIDARR_API_KEY",
+)
 WATCHER_PERMISSIONS = json.dumps(
     {"permissions": {"allow": ["mcp(*)"]}}
 )
@@ -52,6 +68,8 @@ def trigger_agy(cfg, prompt):
     cmd.extend(["--print", prompt])
 
     env = os.environ.copy()
+    for _secret_key in _STRIP_SECRET_ENV_KEYS:
+        env.pop(_secret_key, None)
     env["PATH"] = f"{HOME}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:{env.get('PATH', '')}"
 
     proc = subprocess.run(
@@ -68,7 +86,7 @@ def trigger_agy(cfg, prompt):
 def trigger_dashboard_trusted(prompt: str, label: str = "") -> tuple[int, str, str]:
     """Delegate a trusted WhatsApp /ai command to dashboard (which owns privileged MCPs)."""
     url = os.environ.get("DASHBOARD_INTERNAL_URL", "http://agy-dashboard:8088").rstrip("/") + "/api/internal/wa-ai"
-    token = os.environ.get("MOBILE_API_TOKEN", "").strip()
+    token = _DASHBOARD_API_TOKEN
     if not token:
         return 1, "", "dashboard delegation error: MOBILE_API_TOKEN not configured"
     payload = json.dumps({"label": label, "prompt": prompt}).encode("utf-8")

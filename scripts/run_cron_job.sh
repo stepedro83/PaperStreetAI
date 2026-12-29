@@ -94,7 +94,7 @@ EOF
 
   echo "━━━ Batch #${batch_num} (${TODAY_STR} $(date +%H:%M:%S)) ━━━"
   local raw_out
-  raw_out="$("${cmd[@]}" 2>&1)" || {
+  raw_out="$(unset HA_TOKEN MOBILE_API_TOKEN TELEGRAM_BOT_TOKEN TG_API_HASH TG_API_ID GOOGLE_OAUTH_CLIENT_SECRET SEND_CONFIRM_SECRET GEMINI_API_KEY; "${cmd[@]}" 2>&1)" || {
     echo "[run_cron_job] Batch #${batch_num} failed:"
     echo "${raw_out}" | tail -n 15
     return 1
@@ -171,7 +171,9 @@ if new_ts and new_ts.replace("T", " ") > cur:
 }
 
 # Sync any updated Gemini Web notes (07_sources_gemini on Drive -> wiki/sources/gemini-web-notes.md, 0 tokens)
-python3 "${HOMELAB_DIR}/scripts/import_gemini_notes.py" >/dev/null 2>&1 || true
+if [ -f "${HOMELAB_DIR}/scripts/import_gemini_notes.py" ]; then
+  python3 "${HOMELAB_DIR}/scripts/import_gemini_notes.py" >/dev/null || echo "[run_cron_job] Warning: import_gemini_notes.py failed" >&2
+fi
 
 BACKFILL_MODE="${BACKFILL_MODE:-$(python3 -c 'from paperstreet import local_llm_ctl; print(local_llm_ctl.load_routing().get("backfill_mode","auto"))' 2>/dev/null || echo "auto")}"
 echo "[run_cron_job] Routing mode: ${BACKFILL_MODE}"
@@ -246,7 +248,9 @@ if [ "${HOUR_NOW}" = "20" ] && [ "${BATCH_NUM}" -eq 0 ] && [ -f "${NOTIFY_SCRIPT
 fi
 
 # Keep local RAG index up to date after backfill batches (0 LLM tokens)
-python3 "${HOMELAB_DIR}/scripts/wiki_rag.py" --index >/dev/null 2>&1 || true
+if [ -f "${HOMELAB_DIR}/scripts/wiki_rag.py" ]; then
+  python3 "${HOMELAB_DIR}/scripts/wiki_rag.py" --index >/dev/null || echo "[run_cron_job] Warning: wiki_rag.py --index failed" >&2
+fi
 
 # Optional automatic git commit + push for the private knowledge-wiki repo
 if [ "${AUTO_SYNC_WIKI_GIT:-false}" = "true" ] && [ -d "${WIKI_DIR}/.git" ]; then

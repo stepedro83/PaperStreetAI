@@ -19,7 +19,8 @@ class HomeAssistantSource:
     def __init__(self, cfg):
         self.cfg = cfg
         self.ha_url = os.environ.get("HA_URL", "").strip().rstrip("/")
-        self.ha_token = os.environ.get("HA_TOKEN", "").strip()
+        # Pop token from os.environ immediately so LLM subprocesses never inherit it
+        self.ha_token = os.environ.pop("HA_TOKEN", "").strip()
         self.poll_seconds = int(cfg.get("ha_poll_seconds", 60))
         self.watch_entities = set(cfg.get("ha_watch_entities", []))
         self.last_poll_epoch = 0.0

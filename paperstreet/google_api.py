@@ -132,9 +132,74 @@ def fetch_gmail_thread(token: str, thread_id: str, max_chars: int = 3500) -> dic
     }
 
 
+def list_drive_files(token: str, max_files: int = 500) -> list[dict]:
+    """List non-folder Drive files with resolved folder paths (zero LLM tokens)."""
+    folder_names: dict[str, tuple[str, list[str]]] = {}
+    all_items: list[dict] = []
+    page_token: str | None = None
+    while len(all_items) < max_files:
+        params: dict[str, str] = {
+            "q": "trashed = false",
+            "fields": "nextPageToken,files(id,name,mimeType,parents,modifiedTime)",
+            "pageSize": "200",
+        }
+        if page_token:
+            params["pageToken"] = page_token
+        url = "https://www.googleapis.com/drive/v3/files?" + urllib.parse.urlencode(params)
+        data = _api_get_json(token, url, timeout=20)
+        batch = data.get("files") or []
+        for it in batch:
+            all_items.append(it)
+            if it.get("mimeType") == "application/vnd.google-apps.folder":
+                folder_names[it["id"]] = (it.get("name") or it["id"], list(it.get("parents") or []))
+        page_token = data.get("nextPageToken")
+        if not page_token or not batch:
+            break
+
+    def _resolve_path(item: dict) -> str:
+        parts = [item.get("name") or item["id"]]
+        parents = list(item.get("parents") or [])
+        seen: set[str] = set()
+        while parents and len(parts) < 8:
+            pid = parents[0]
+            if pid in seen or pid not in folder_names:
+                break
+            seen.add(pid)
+            pname, pparents = folder_names[pid]
+            parts.append(pname)
+            parents = pparents
+        parts.reverse()
+        return "/".join(parts)
+
+    out: list[dict] = []
+    for it in all_items:
+        if it.get("mimeType") == "application/vnd.google-apps.folder":
+            continue
+        out.append({
+            "id": it.get("id", ""),
+            "name": it.get("name", ""),
+            "mimeType": it.get("mimeType", ""),
+            "modifiedTime": it.get("modifiedTime", ""),
+            "path": _resolve_path(it),
+        })
+        if len(out) >= max_files:
+            break
+    return out
+
+
 def fetch_drive_file_text(token: str, file_id: str, mime_type: str = "", max_chars: int = 3000) -> str:
     """Fetch readable text from Google Docs/Sheets/text files; returns '' for binary/scanned files."""
     mt = (mime_type or "").lower()
+    if not mt:
+        try:
+            meta = _api_get_json(
+                token,
+                f"https://www.googleapis.com/drive/v3/files/{urllib.parse.quote(file_id)}?fields=mimeType",
+                timeout=10,
+            )
+            mt = (meta.get("mimeType") or "").lower()
+        except Exception:
+            mt = ""
     if mt == "application/vnd.google-apps.document":
         url = f"https://www.googleapis.com/drive/v3/files/{urllib.parse.quote(file_id)}/export?mimeType=text/plain"
     elif mt == "application/vnd.google-apps.spreadsheet":

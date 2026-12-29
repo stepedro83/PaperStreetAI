@@ -168,13 +168,14 @@ def fetch_ha_quick_status():
     return notes[:4]
 
 
-def build_briefing():
+def build_briefing(prune: bool = True):
     # Auto-prune expired (>2d past date) & duplicate urgent items before building briefing
-    try:
-        from paperstreet.prune_urgent import prune_urgent_file
-        prune_urgent_file(grace_days=2)
-    except Exception:
-        pass
+    if prune:
+        try:
+            from paperstreet.prune_urgent import prune_urgent_file
+            prune_urgent_file(grace_days=2)
+        except Exception:
+            pass
 
     now = datetime.datetime.now().astimezone()
     days_it = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"]
@@ -218,7 +219,7 @@ def main():
     p.add_argument("--dry-run", action="store_true", help="Print briefing without sending to Telegram")
     args = p.parse_args()
 
-    msg = build_briefing()
+    msg = build_briefing(prune=not args.dry_run)
     if args.dry_run:
         print(msg)
         return

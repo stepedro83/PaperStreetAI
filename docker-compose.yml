@@ -25,7 +25,7 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "3"
 
-x-agy-common: &agy-common
+x-agy-worker: &agy-worker
   build:
     context: .
     dockerfile: docker/agy-runtime.Dockerfile
@@ -34,10 +34,13 @@ x-agy-common: &agy-common
   logging: *default-logging
   networks:
     - agy-net
-  env_file:
-    - .env
   extra_hosts:
     - "host.docker.internal:host-gateway"
+
+x-agy-common: &agy-common
+  <<: *agy-worker
+  env_file:
+    - .env
 
 services:
   # --- Core: Self-hosted SearXNG web search (internal agy-net only) ---
@@ -89,19 +92,36 @@ services:
       - "${DASHBOARD_BIND:-127.0.0.1}:${DASHBOARD_PORT:-8088}:8088"
     command: ["python3", "/home/agy/agy-homelab/dashboard/server.py"]
 
-  # --- Core: Isolated Supercronic worker (NO privileged MCPs, NO send, NO signing secret) ---
+  # --- Core: Isolated Supercronic worker (NO env_file, NO privileged MCPs, NO send, NO HA/TG/confirm secrets) ---
   agy-cron:
-    <<: *agy-common
+    <<: *agy-worker
     container_name: paperstreet-cron
     environment:
       TZ: ${TIMEZONE:-UTC}
       WIKI_DIR: /home/agy/knowledge-wiki
+      USER_EMAIL: ${USER_EMAIL:-}
       WA_DB_PATH: /home/agy/whatsapp-store/messages.db
       TG_USER_DB_PATH: /home/agy/tg-user-store/messages.db
       SEARXNG_URL: http://searxng:8080
       NOTIFY_SCRIPT: /home/agy/agy-homelab/telegram-bridge/notify.py
       TELEGRAM_CONFIG_DIR: /home/agy/.config/agy-telegram
       WATCHER_CONFIG_DIR: /home/agy/.config/agy-watcher
+      AGY_CRON_MODEL: ${AGY_CRON_MODEL:-}
+      AGY_REALTIME_MODEL: ${AGY_REALTIME_MODEL:-}
+      URGENT_KEYWORDS: ${URGENT_KEYWORDS:-urgent,deadline,invoice,legal,bank,school,tax}
+      AUTO_SYNC_WIKI_GIT: ${AUTO_SYNC_WIKI_GIT:-false}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      LLM_RUNNER: ${LLM_RUNNER:-agy}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_SERVER_ADDRESS: ${LLM_SERVER_ADDRESS:-}
+      LLM_SERVER_PORT: ${LLM_SERVER_PORT:-8080}
+      LLM_SERVER_MAC: ${LLM_SERVER_MAC:-}
+      LLM_SERVER_API_KEY: ${LLM_SERVER_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      WOL_RELAY_URL: ${WOL_RELAY_URL:-http://host.docker.internal:8197/wake}
       ALLOW_HA_MCP: "false"
       ALLOW_BRAVE_MCP: "false"
       ALLOW_IBKR_MCP: "false"
@@ -173,6 +193,7 @@ services:
       TZ: ${TIMEZONE:-UTC}
       TG_USER_API_BIND: "0.0.0.0"
       TG_USER_API_PORT: "8085"
+      TG_USER_SESSION_DIR: /app/session
       TG_USER_ENABLE_SEND: ${TG_USER_ENABLE_SEND:-false}
       TG_USER_TRUSTED_PEERS: ${TG_USER_TRUSTED_PEERS:-}
       TG_USER_MAX_SENDS_PER_HOUR: ${TG_USER_MAX_SENDS_PER_HOUR:-10}
@@ -183,6 +204,7 @@ services:
       AI_ANCHOR_WINDOW_MINUTES: ${AI_ANCHOR_WINDOW_MINUTES:-30}
     volumes:
       - ./state/telegram-user:/app/store
+      - ./state/telegram-user-session:/app/session
       - ./state/logs:/app/logs
     command: ["sh", "-c", "mkdir -p /app/logs && python3 -u /app/bridge.py 2>&1 | tee -a /app/logs/telegram-user-bridge.log"]
 
@@ -215,20 +237,23 @@ services:
     stdin_open: true
     tty: true
 
-  # --- Optional (--profile watcher): Isolated Event Watcher (delegates trusted /ai to dashboard) ---
+  # --- Optional (--profile watcher): Isolated Event Watcher (NO env_file; strips poll tokens before agy) ---
   event-watcher:
-    <<: *agy-common
+    <<: *agy-worker
     container_name: paperstreet-event-watcher
     profiles: ["watcher"]
     environment:
       TZ: ${TIMEZONE:-UTC}
       WIKI_DIR: /home/agy/knowledge-wiki
+      USER_EMAIL: ${USER_EMAIL:-}
       WA_DB_PATH: /home/agy/whatsapp-store/messages.db
       TG_USER_DB_PATH: /home/agy/tg-user-store/messages.db
       SEARXNG_URL: http://searxng:8080
       NOTIFY_SCRIPT: /home/agy/agy-homelab/telegram-bridge/notify.py
       TELEGRAM_CONFIG_DIR: /home/agy/.config/agy-telegram
       WATCHER_CONFIG_DIR: /home/agy/.config/agy-watcher
+      AGY_CRON_MODEL: ${AGY_CRON_MODEL:-}
+      AGY_REALTIME_MODEL: ${AGY_REALTIME_MODEL:-}
       ALLOW_HA_MCP: "false"
       ALLOW_BRAVE_MCP: "false"
       ALLOW_IBKR_MCP: "false"
@@ -237,6 +262,21 @@ services:
       SEND_CONFIRM_SECRET: ""
       DASHBOARD_INTERNAL_URL: http://dashboard:8088
       MOBILE_API_TOKEN: ${MOBILE_API_TOKEN:-}
+      HA_URL: ${HA_URL:-}
+      HA_TOKEN: ${HA_TOKEN:-}
+      HA_WATCH_ENTITIES: ${HA_WATCH_ENTITIES:-}
+      FRIGATE_URL: ${FRIGATE_URL:-}
+      WA_POLL_SECONDS: ${WA_POLL_SECONDS:-3}
+      WA_DEBOUNCE_SECONDS: ${WA_DEBOUNCE_SECONDS:-15}
+      WA_VIP_JIDS: ${WA_VIP_JIDS:-}
+      WA_IGNORED_JIDS: ${WA_IGNORED_JIDS:-}
+      VIP_SENDERS: ${VIP_SENDERS:-}
+      URGENT_KEYWORDS: ${URGENT_KEYWORDS:-urgent,deadline,invoice,legal,bank,school,tax}
+      MAX_TRIGGERS_PER_HOUR: ${MAX_TRIGGERS_PER_HOUR:-12}
+      MAX_TRIGGERS_PER_DAY: ${MAX_TRIGGERS_PER_DAY:-60}
+      VOICE_ALLOWED_CALLERS: ${VOICE_ALLOWED_CALLERS:-}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
       SERVICE_NAME: event-watcher
     volumes:
       - ${WIKI_DIR:-./demo-wiki}:/home/agy/knowledge-wiki

@@ -252,7 +252,12 @@ def main():
     if gmail_err:
         out["gmail"]["error"] = gmail_err
 
-    # 2. Drive: group pending files by folder and return ONE complete folder per batch
+    # 2. Drive: sync Drive manifest (0 tokens) & return ONE complete folder per batch
+    try:
+        from sync_drive_manifest import sync_manifest as _sync_drive_manifest
+        _sync_drive_manifest(wiki_dir=WIKI)
+    except Exception:
+        pass
     dm = load_json(f"{WIKI}/manifest.json")
     files = dm.get("files", {})
     priority_prefixes = tuple(dm.get("priority_prefixes", []))
@@ -271,7 +276,8 @@ def main():
             prio = 0 if (priority_prefixes and any(path.startswith(p) for p in priority_prefixes)) else 1
             entry = folders.setdefault(folder, {"prio": prio, "files": []})
             entry["prio"] = min(entry["prio"], prio)
-            entry["files"].append((info.get("modifiedTime", ""), fid, info.get("name"), path))
+            mime = info.get("mimeType") or info.get("mime_type") or ""
+            entry["files"].append((info.get("modifiedTime", ""), fid, info.get("name"), path, mime))
 
     ranked_folders = sorted(
         folders.items(),
@@ -281,8 +287,8 @@ def main():
         chosen_folder, fdata = ranked_folders[0]
         sorted_files = sorted(fdata["files"], key=lambda x: x[0])
         next_batch = [
-            {"id": fid, "name": name, "path": path}
-            for _, fid, name, path in sorted_files[:MAX_DRIVE_FOLDER_FILES]
+            {"id": fid, "name": name, "path": path, "mimeType": mime}
+            for _, fid, name, path, mime in sorted_files[:MAX_DRIVE_FOLDER_FILES]
         ]
         folder_total = len(sorted_files)
     else:
@@ -443,6 +449,7 @@ def main():
     wa_pending = sorted(wa_pending, key=lambda x: x[0])
     next_wa_chats = []
     group_participants = {}
+    wa_db = os.path.join(os.path.dirname(db_path), "whatsapp.db")
     if os.path.exists(wa_db):
         try:
             gconn = sqlite3.connect(f"file:{wa_db}?mode=ro", uri=True)

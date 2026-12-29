@@ -46,7 +46,8 @@ from telethon.tl.types import (
 STORE_DIR = Path(os.environ.get("TG_USER_STORE_DIR", "/app/store"))
 MEDIA_DIR = STORE_DIR / "media"
 DB_PATH = STORE_DIR / "messages.db"
-SESSION_PATH = STORE_DIR / "session"
+SESSION_DIR = Path(os.environ.get("TG_USER_SESSION_DIR") or STORE_DIR)
+SESSION_PATH = SESSION_DIR / "session"
 LOG_DIR = Path(os.environ.get("TG_USER_LOG_DIR", "/app/logs"))
 AUDIT_LOG = LOG_DIR / "telegram-user-sent-audit.log"
 
@@ -523,6 +524,7 @@ async def _run_daemon() -> None:
         while True:
             await asyncio.sleep(3600)
 
+    SESSION_DIR.mkdir(parents=True, exist_ok=True)
     client = TelegramClient(str(SESSION_PATH), API_ID, API_HASH)
     await client.connect()
     if not await client.is_user_authorized():
@@ -576,6 +578,7 @@ async def _run_interactive_login() -> int:
         print("ERROR: Set TG_API_ID and TG_API_HASH in .env first (get them at https://my.telegram.org/apps).", file=sys.stderr)
         return 1
     STORE_DIR.mkdir(parents=True, exist_ok=True)
+    SESSION_DIR.mkdir(parents=True, exist_ok=True)
     client = TelegramClient(str(SESSION_PATH), API_ID, API_HASH)
     await client.start()
     me = await client.get_me()

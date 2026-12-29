@@ -1,8 +1,9 @@
 FROM python:3.12-slim
 
 RUN useradd -m -u 1000 -s /bin/bash agy \
-    && mkdir -p /app/store/media /app/logs \
-    && chown -R agy:agy /app
+    && mkdir -p /app/store/media /app/session /app/logs \
+    && chown -R agy:agy /app \
+    && chmod 700 /app/session
 
 WORKDIR /app
 

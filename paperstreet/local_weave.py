@@ -109,7 +109,8 @@ Max 8 entities, max 6 concepts, max 8 timeline items. Do not invent facts or dat
 """
 
     t0 = time.monotonic()
-    res = llm_runner.run_llm(prompt, runner="strata", role="backfill", system=system, timeout=args.timeout, temperature=0.1)
+    local_runner = os.environ.get("LOCAL_LLM_RUNNER", "local").strip() or "local"
+    res = llm_runner.run_llm(prompt, runner=local_runner, role="backfill", system=system, timeout=args.timeout, temperature=0.1)
     dur = int(round(time.monotonic() - t0))
     if not res.get("ok"):
         print(f"[local_weave] ERROR ({res.get('runner')}): {res.get('error')}", file=sys.stderr)

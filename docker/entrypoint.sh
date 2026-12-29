@@ -164,4 +164,7 @@ if [[ -n "${SERVICE_NAME:-}" && -d "${HOME_DIR}/state-logs" ]]; then
   exec > >(tee -a "${LOG_FILE}") 2>&1
 fi
 
+# 5. Strip provisioning-only secrets from environment before exec'ing long-lived services
+unset TELEGRAM_BOT_TOKEN TG_API_HASH TG_API_ID GOOGLE_OAUTH_CLIENT_SECRET
+
 exec "$@"

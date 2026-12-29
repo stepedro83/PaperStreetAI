@@ -6,8 +6,8 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="${REPO_DIR}/.env"
 
 cd "${REPO_DIR}"
-mkdir -p "${REPO_DIR}/state/telegram-user"
-chmod 700 "${REPO_DIR}/state/telegram-user"
+mkdir -p "${REPO_DIR}/state/telegram-user" "${REPO_DIR}/state/telegram-user-session"
+chmod 700 "${REPO_DIR}/state/telegram-user" "${REPO_DIR}/state/telegram-user-session"
 
 echo "=== PaperStreetAI — Telegram User Bridge (DM-Only) Setup ==="
 echo "Get your free api_id & api_hash at: https://my.telegram.org/apps"

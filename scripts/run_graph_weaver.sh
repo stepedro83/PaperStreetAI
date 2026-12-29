@@ -117,7 +117,7 @@ EOF
     cmd+=("--print" "${prompt}")
 
     local raw_out
-    raw_out="$("${cmd[@]}" 2>&1)" || {
+    raw_out="$(unset HA_TOKEN MOBILE_API_TOKEN TELEGRAM_BOT_TOKEN TG_API_HASH TG_API_ID GOOGLE_OAUTH_CLIENT_SECRET SEND_CONFIRM_SECRET GEMINI_API_KEY; "${cmd[@]}" 2>&1)" || {
       echo "[graph_weaver] Batch #${batch_num} failed:"
       echo "${raw_out}" | tail -n 15
       return 1
@@ -195,7 +195,9 @@ os.replace(tmp, mpath)
 }
 
 # Import any updated 07_sources_gemini from Drive BEFORE weaving so new Gemini notes enter the graph
-python3 "${HOMELAB_DIR}/scripts/import_gemini_notes.py" >/dev/null 2>&1 || true
+if [ -f "${HOMELAB_DIR}/scripts/import_gemini_notes.py" ]; then
+  python3 "${HOMELAB_DIR}/scripts/import_gemini_notes.py" >/dev/null || echo "[graph_weaver] Warning: import_gemini_notes.py failed" >&2
+fi
 
 BATCH_NUM=0
 while [ "${BATCH_NUM}" -lt "${MAX_WEAVE_BATCHES}" ]; do

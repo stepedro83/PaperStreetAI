@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import pathlib
@@ -35,9 +36,10 @@ from paperstreet import google_api, telegram_db, whatsapp_db, wiki  # noqa: E402
 
 
 def _call_local_json(system: str, prompt: str, timeout: int = 180) -> tuple[dict | None, dict]:
+    local_runner = os.environ.get("LOCAL_LLM_RUNNER", "local").strip() or "local"
     res = llm_runner.run_llm(
         prompt,
-        runner="strata",
+        runner=local_runner,
         role="backfill",
         system=system,
         timeout=timeout,
@@ -139,7 +141,9 @@ Return ONLY JSON:
             threads_map[tid] = {"status": "ignored_noise", "compiled_at": today, "by": LOCAL_LLM_NAME}
             noise += 1
 
-    gm.setdefault("cursors", {})["incremental_after"] = today
+    gm_pending_total = len(gm_pf.get("next_batch") or [])
+    if gm_pending_total <= max_items and (compiled + noise) >= len(threads_data):
+        gm.setdefault("cursors", {})["incremental_after"] = today
     wiki.save_json_atomic(gm_path, gm)
     return compiled, noise, ""
 
@@ -197,7 +201,8 @@ Return ONLY JSON:
             return 0, str(res.get("error") or f"{LOCAL_LLM_NAME} failed")
         if data:
             slug = wiki.slugify(str(data.get("slug") or folder or "drive-batch"))
-            rel = f"wiki/sources/drive-{slug[:56]}.md"
+            batch_hash = hashlib.sha1(",".join(sorted(d["id"] for d in docs)).encode("utf-8")).hexdigest()[:8]
+            rel = f"wiki/sources/drive-{slug[:46]}-{batch_hash}.md"
             title = str(data.get("title") or folder or "Drive batch").strip()
             p = wiki.write_source_note(
                 wiki_root,
