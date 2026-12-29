@@ -214,7 +214,7 @@ pip install --no-deps git+https://github.com/stepedro83/PaperStreetAI.git
 
 ## 🐳 Full Docker Homelab Stack
 
-`docker-compose.yml` ships ready to run with zero missing files — core services start immediately, and optional integrations toggle cleanly via profiles. Supports configurable **`WIKI_LANGUAGE`** (default `English`), **`PUID`/`PGID`** (for NAS bind-mount permissions), and tagged releases (e.g. `v0.3.0`).
+`docker-compose.yml` ships ready to run with zero missing files — core services start immediately, and optional integrations toggle cleanly via profiles. Supports configurable **`WIKI_LANGUAGE`** (default `English`), **`PUID`/`PGID`** (for NAS bind-mount permissions), and tagged releases (e.g. `v0.4.0`).
 
 ```bash
 cp .env.example .env && chmod 600 .env

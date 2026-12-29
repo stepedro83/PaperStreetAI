@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paperstreet-ai"
-version = "0.3.0"
+version = "0.4.0"
 description = "Self-hosted Personal AI Knowledge Wiki & Homelab Automation Core (zero external Python dependencies)"
 readme = "README.md"
 license = {text = "MIT"}
