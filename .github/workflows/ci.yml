@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install core package (zero PyPI deps)
+        run: pip install --no-deps .
+
+      - name: Syntax check (Python & Bash)
+        run: |
+          find . -name '*.py' -not -path './.git/*' -exec python3 -m py_compile {} +
+          find . -name '*.sh' -not -path './.git/*' -exec bash -n {} +
+
+      - name: Run minimal unit tests (no WhatsApp/Google/GPU)
+        run: python3 -m unittest discover -s tests -v
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+
+      - name: Go tests (WhatsApp bridge)
+        working-directory: whatsapp-mcp/whatsapp-bridge
+        run: go test ./...
+
+      - name: Validate Docker Compose configs (all profiles)
+        run: |
+          touch .env
+          docker compose --profile telegram --profile telegram-user --profile whatsapp --profile watcher --profile wol config --quiet
+          docker compose -f docker-compose.demo.yml config --quiet
+          rm -f .env

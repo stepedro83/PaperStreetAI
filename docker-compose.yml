@@ -29,6 +29,9 @@ x-agy-worker: &agy-worker
   build:
     context: .
     dockerfile: docker/agy-runtime.Dockerfile
+    args:
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
   image: paperstreet-ai/runtime:latest
   restart: unless-stopped
   logging: *default-logging
@@ -62,6 +65,7 @@ services:
     container_name: paperstreet-dashboard
     environment:
       TZ: ${TIMEZONE:-UTC}
+      WIKI_LANGUAGE: ${WIKI_LANGUAGE:-English}
       WIKI_DIR: /home/agy/knowledge-wiki
       WA_DB_PATH: /home/agy/whatsapp-store/messages.db
       TG_USER_DB_PATH: /home/agy/tg-user-store/messages.db
@@ -98,6 +102,7 @@ services:
     container_name: paperstreet-cron
     environment:
       TZ: ${TIMEZONE:-UTC}
+      WIKI_LANGUAGE: ${WIKI_LANGUAGE:-English}
       WIKI_DIR: /home/agy/knowledge-wiki
       USER_EMAIL: ${USER_EMAIL:-}
       WA_DB_PATH: /home/agy/whatsapp-store/messages.db
@@ -147,6 +152,7 @@ services:
     profiles: ["telegram"]
     environment:
       TZ: ${TIMEZONE:-UTC}
+      WIKI_LANGUAGE: ${WIKI_LANGUAGE:-English}
       WIKI_DIR: /home/agy/knowledge-wiki
       WA_DB_PATH: /home/agy/whatsapp-store/messages.db
       TG_USER_DB_PATH: /home/agy/tg-user-store/messages.db
@@ -180,6 +186,9 @@ services:
     build:
       context: .
       dockerfile: docker/telegram-user-bridge.Dockerfile
+      args:
+        PUID: "${PUID:-1000}"
+        PGID: "${PGID:-1000}"
     image: paperstreet-ai/telegram-user-bridge:latest
     container_name: paperstreet-telegram-user-bridge
     profiles: ["telegram-user"]
@@ -213,6 +222,9 @@ services:
     build:
       context: .
       dockerfile: docker/whatsapp-bridge.Dockerfile
+      args:
+        PUID: "${PUID:-1000}"
+        PGID: "${PGID:-1000}"
     image: paperstreet-ai/whatsapp-bridge:latest
     container_name: paperstreet-whatsapp-bridge
     profiles: ["whatsapp"]
@@ -244,6 +256,7 @@ services:
     profiles: ["watcher"]
     environment:
       TZ: ${TIMEZONE:-UTC}
+      WIKI_LANGUAGE: ${WIKI_LANGUAGE:-English}
       WIKI_DIR: /home/agy/knowledge-wiki
       USER_EMAIL: ${USER_EMAIL:-}
       WA_DB_PATH: /home/agy/whatsapp-store/messages.db

@@ -210,6 +210,24 @@ def select_realtime_model(default_model):
 
 
 def run_agy(prompt, conversation_id=None, model=None, _retried_fallback=False):
+    active_runner = os.environ.get("LLM_RUNNER", "agy").strip().lower()
+    if active_runner and active_runner != "agy":
+        scripts_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import llm_runner
+        res = llm_runner.run_llm(
+            prompt,
+            runner=active_runner,
+            model=model or os.environ.get("LLM_MODEL") or None,
+            timeout=330,
+            conversation_id=conversation_id,
+            cwd=WORKSPACE_DIR,
+        )
+        if res.get("ok"):
+            return res.get("text") or "(empty response)", res.get("conversation_id") or conversation_id
+        return f"⚠️ Errore {res.get('runner', active_runner)}: {res.get('error') or 'unknown error'}", conversation_id
+
     active_model = model if _retried_fallback else select_realtime_model(model)
     cmd = [
         AGY_BIN,

@@ -1,8 +1,11 @@
 FROM python:3.12-slim
 
-RUN useradd -m -u 1000 -s /bin/bash agy \
+ARG PUID=1000
+ARG PGID=1000
+RUN (getent group "${PGID}" >/dev/null || groupadd -g "${PGID}" agy) \
+    && useradd -m -u "${PUID}" -g "${PGID}" -s /bin/bash agy \
     && mkdir -p /app/store/media /app/session /app/logs \
-    && chown -R agy:agy /app \
+    && chown -R "${PUID}:${PGID}" /app \
     && chmod 700 /app/session
 
 WORKDIR /app

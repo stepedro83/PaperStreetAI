@@ -47,14 +47,17 @@ RUN ARCH="${TARGETARCH:-amd64}" \
        -o /usr/local/bin/supercronic \
     && chmod +x /usr/local/bin/supercronic
 
-# Create non-root user (UID 1000)
-RUN useradd -m -u 1000 -s /bin/bash agy \
+# Create non-root user (configurable PUID/PGID for NAS compatibility)
+ARG PUID=1000
+ARG PGID=1000
+RUN (getent group "${PGID}" >/dev/null || groupadd -g "${PGID}" agy) \
+    && useradd -m -u "${PUID}" -g "${PGID}" -s /bin/bash agy \
     && mkdir -p /home/agy/.local/bin /home/agy/.agents/skills \
                 /home/agy/.gemini /home/agy/.google_workspace_mcp \
                 /home/agy/.config/agy-telegram /home/agy/.config/agy-watcher \
                 /home/agy/knowledge-wiki /home/agy/whatsapp-store \
                 /home/agy/tg-user-store /home/agy/state-logs \
-    && chown -R agy:agy /home/agy
+    && chown -R "${PUID}:${PGID}" /home/agy
 
 COPY docker/entrypoint.sh /usr/local/bin/agy-entrypoint.sh
 RUN chmod +x /usr/local/bin/agy-entrypoint.sh

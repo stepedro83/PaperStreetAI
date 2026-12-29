@@ -46,6 +46,19 @@ def _escalation_rule(examples: str) -> str:
 
 
 def trigger_agy(cfg, prompt):
+    active_runner = os.environ.get("LLM_RUNNER", "agy").strip().lower()
+    if active_runner and active_runner != "agy":
+        import llm_runner
+        res = llm_runner.run_llm(
+            prompt,
+            runner=active_runner,
+            model=os.environ.get("LLM_MODEL") or cfg.get("model") or None,
+            timeout=270,
+            cwd=cfg["workspace_dir"],
+            strip_secrets=True,
+        )
+        return (0 if res.get("ok") else 1), str(res.get("text") or "").strip(), str(res.get("error") or "").strip()
+
     primary_model = os.environ.get("AGY_REALTIME_MODEL") or cfg.get("model") or ""
     active_model, why = pick_realtime_model(primary=primary_model)
     if active_model != primary_model:

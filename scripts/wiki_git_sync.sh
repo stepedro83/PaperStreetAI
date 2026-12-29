@@ -75,5 +75,5 @@ fi
 
 # Refresh local RAG whenever changes were pulled or committed
 if [[ "$PULLED" -eq 1 || "$LOCAL_CHANGED" -eq 1 ]] && [[ -f "$RAG_SCRIPT" ]]; then
-  python3 "$RAG_SCRIPT" --index >/dev/null 2>&1 || true
+  python3 "$RAG_SCRIPT" --index >/dev/null || echo "[wiki_git_sync] Warning: wiki_rag.py --index failed" >&2
 fi

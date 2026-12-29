@@ -10,16 +10,19 @@ RUN CGO_ENABLED=1 GOOS=linux go build -trimpath -o /out/whatsapp-bridge .
 
 FROM debian:bookworm-slim
 
+ARG PUID=1000
+ARG PGID=1000
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     libsqlite3-0 \
     tzdata \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd -m -u 1000 -s /bin/bash agy
+    && (getent group "${PGID}" >/dev/null || groupadd -g "${PGID}" agy) \
+    && useradd -m -u "${PUID}" -g "${PGID}" -s /bin/bash agy
 
 WORKDIR /app
 COPY --from=builder /out/whatsapp-bridge /app/whatsapp-bridge
-RUN mkdir -p /app/store && chown -R agy:agy /app && chmod 700 /app/store
+RUN mkdir -p /app/store && chown -R "${PUID}:${PGID}" /app && chmod 700 /app/store
 
 USER agy
 ENV TZ=UTC

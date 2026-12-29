@@ -178,36 +178,46 @@ def build_briefing(prune: bool = True):
             pass
 
     now = datetime.datetime.now().astimezone()
-    days_it = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"]
-    header = f"☀️ **Buongiorno! {days_it[now.weekday()]} {now.strftime('%d/%m/%Y')}**"
+    wiki_lang = (os.environ.get("WIKI_LANGUAGE") or "English").strip().lower()
+    is_it = wiki_lang.startswith("it")
+    if is_it:
+        days = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"]
+        header = f"☀️ **Buongiorno! {days[now.weekday()]} {now.strftime('%d/%m/%Y')}**"
+        lbl_today, lbl_none = "📅 **Oggi in calendario:**", "- Nessun evento in programma oggi."
+        lbl_week, lbl_urg, lbl_home = "🗓️ **Prossimi 7 giorni:**", "🚨 **Priorità aperte:**", "🏠 **Casa:**"
+    else:
+        days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        header = f"☀️ **Good morning! {days[now.weekday()]} {now.strftime('%Y-%m-%d')}**"
+        lbl_today, lbl_none = "📅 **Today on calendar:**", "- No events scheduled today."
+        lbl_week, lbl_urg, lbl_home = "🗓️ **Next 7 days:**", "🚨 **Open priorities:**", "🏠 **Home:**"
 
     today_ev, upcoming_ev = fetch_calendar_events(days=7)
     urgents = read_open_todos("wiki/syntheses/urgent-action-items.md", limit=5)
     ha_notes = fetch_ha_quick_status()
 
     lines = [header, ""]
-    lines.append("📅 **Oggi in calendario:**")
+    lines.append(lbl_today)
     if today_ev:
         for e in today_ev:
             lines.append(f"- {e}")
     else:
-        lines.append("- Nessun evento in programma oggi.")
+        lines.append(lbl_none)
 
     if upcoming_ev:
         lines.append("")
-        lines.append("🗓️ **Prossimi 7 giorni:**")
+        lines.append(lbl_week)
         for e in upcoming_ev:
             lines.append(f"- {e}")
 
     if urgents:
         lines.append("")
-        lines.append("🚨 **Priorità aperte:**")
+        lines.append(lbl_urg)
         for u in urgents:
             lines.append(f"- {u}")
 
     if ha_notes:
         lines.append("")
-        lines.append("🏠 **Casa:**")
+        lines.append(lbl_home)
         for n in ha_notes:
             lines.append(f"- {n}")
 

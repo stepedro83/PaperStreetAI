@@ -19,6 +19,7 @@ import time
 
 HOMELAB_DIR = os.environ.get("HOMELAB_DIR", "/home/agy/agy-homelab")
 WIKI_DIR = os.environ.get("WIKI_DIR", "/home/agy/knowledge-wiki")
+WIKI_LANGUAGE = os.environ.get("WIKI_LANGUAGE", "English").strip() or "English"
 SCRIPTS_DIR = os.path.join(HOMELAB_DIR, "scripts")
 if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
@@ -95,15 +96,15 @@ Documents to consolidate ({len(docs)} files):
 Return ONLY a JSON object with this exact schema:
 {{
   "entities": [
-    {{"slug": "lowercase-hyphen-slug", "title": "Display Name", "facts": ["concise Italian bullet"], "links": ["related-slug"]}}
+    {{"slug": "lowercase-hyphen-slug", "title": "Display Name", "facts": ["concise {WIKI_LANGUAGE} bullet"], "links": ["related-slug"]}}
   ],
   "concepts": [
-    {{"slug": "lowercase-hyphen-slug", "title": "Concept Title", "facts": ["concise Italian bullet"], "links": ["related-slug"]}}
+    {{"slug": "lowercase-hyphen-slug", "title": "Concept Title", "facts": ["concise {WIKI_LANGUAGE} bullet"], "links": ["related-slug"]}}
   ],
   "timeline": [
     {{"date": "YYYY-MM-DD", "summary": "Concrete appointment/deadline/milestone", "links": ["slug"]}}
   ],
-  "summary": "One short Italian line describing what was connected"
+  "summary": "One short {WIKI_LANGUAGE} line describing what was connected"
 }}
 Max 8 entities, max 6 concepts, max 8 timeline items. Do not invent facts or dates.
 """

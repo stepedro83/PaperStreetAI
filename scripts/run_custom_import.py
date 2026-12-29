@@ -307,6 +307,19 @@ def resolve_drive_folder(query):
 
 
 def run_agy(prompt):
+    active_runner = os.environ.get("LLM_RUNNER", "agy").strip().lower()
+    if active_runner and active_runner != "agy":
+        scripts_dir = os.path.dirname(os.path.abspath(__file__))
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import llm_runner
+        res = llm_runner.run_llm(prompt, runner=active_runner, timeout=510, strip_secrets=True)
+        if res.get("ok"):
+            print(res.get("text") or "(no output)", flush=True)
+            return 0
+        print(res.get("error") or f"{active_runner} failed", file=sys.stderr, flush=True)
+        return 1
+
     settings = json.dumps({"permissions": {"allow": ["mcp(*)"]}})
     cmd = [
         AGY_BIN,

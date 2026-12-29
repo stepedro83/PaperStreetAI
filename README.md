@@ -11,6 +11,8 @@ Pure Python stdlib core • Hybrid Local GPU ↔ Cloud LLM routing • Hardened 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-fb7185.svg?style=flat-square)](pyproject.toml)
 [![Zero PyPI Deps](https://img.shields.io/badge/Core%20Dependencies-0%20(stdlib)-34d399.svg?style=flat-square)](pyproject.toml)
 [![Docker Compose](https://img.shields.io/badge/Deploy-Docker%20Compose-38bdf8.svg?style=flat-square)](docker-compose.yml)
+[![CI](https://github.com/stepedro83/PaperStreetAI/actions/workflows/ci.yml/badge.svg)](https://github.com/stepedro83/PaperStreetAI/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/tag/stepedro83/PaperStreetAI?label=release&color=f472b6&style=flat-square)](https://github.com/stepedro83/PaperStreetAI/tags)
 
 </div>
 
@@ -209,7 +211,7 @@ pip install --no-deps git+https://github.com/stepedro83/PaperStreetAI.git
 
 ## 🐳 Full Docker Homelab Stack
 
-`docker-compose.yml` ships ready to run with zero missing files — core services start immediately, and optional integrations toggle cleanly via profiles:
+`docker-compose.yml` ships ready to run with zero missing files — core services start immediately, and optional integrations toggle cleanly via profiles. Supports configurable **`WIKI_LANGUAGE`** (default `English`), **`PUID`/`PGID`** (for NAS bind-mount permissions), and tagged releases (e.g. `v0.3.0`).
 
 ```bash
 cp .env.example .env && chmod 600 .env
@@ -220,6 +222,16 @@ docker compose up -d --build
 docker compose --profile telegram --profile telegram-user \
   --profile whatsapp --profile watcher --profile wol up -d --build
 ```
+
+### Supported LLM Backends (`LLM_RUNNER`)
+
+| Value | Backend | Used by |
+|---|---|---|
+| `agy` | Antigravity CLI (default) | Telegram, Dashboard, Watcher, Cron, Custom Import/Weave |
+| `claude` | Claude Code CLI (`claude -p --output-format json` with session resume) | Telegram, Watcher, Cron, Custom Import/Weave |
+| `codex` | OpenAI Codex CLI (`codex exec`) | Telegram, Watcher, Cron, Custom Import/Weave |
+| `ollama` / `openai-compat` | Any OpenAI-compatible HTTP endpoint (`OPENAI_BASE_URL`) | Telegram, Watcher, Cron, Backfill, Weave |
+| `local` / `auto` / `cloud_first` | Local GPU (`LLM_SERVER_ADDRESS`) with optional WoL & cloud fallback | Backfill, Weave, Cron, Custom Weave |
 
 ---
 

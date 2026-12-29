@@ -133,7 +133,8 @@ def main() -> int:
         return lproc.returncode
 
     def run_cloud() -> int:
-        if not os.path.isfile(AGY_BIN) or not os.access(AGY_BIN, os.X_OK):
+        active_runner = os.environ.get("LLM_RUNNER", "agy").strip().lower()
+        if active_runner == "agy" and (not os.path.isfile(AGY_BIN) or not os.access(AGY_BIN, os.X_OK)):
             print(f"[custom_weave] ERROR: agy binary not found at {AGY_BIN}", file=sys.stderr)
             return 1
         nonce = secrets.token_hex(4)
@@ -166,6 +167,18 @@ RESPONSE FORMAT (concise, structured):
 🔗 Relazioni mappate: <elenco breve entità/gruppi/concetti collegati>
 📅 Timeline/Eventi: <aggiornati o nessuna novità>
 """
+        if active_runner and active_runner != "agy":
+            scripts_dir = os.path.dirname(os.path.abspath(__file__))
+            if scripts_dir not in sys.path:
+                sys.path.insert(0, scripts_dir)
+            import llm_runner
+            res = llm_runner.run_llm(prompt, runner=active_runner, timeout=510, strip_secrets=True)
+            if res.get("ok"):
+                print(res.get("text") or "(no output)", flush=True)
+                return 0
+            print(f"[custom_weave] Failed ({res.get('runner')}): {res.get('error')}", flush=True)
+            return 1
+
         cmd = [
             AGY_BIN,
             "--mode", "auto",
