@@ -230,7 +230,7 @@ class WhatsAppSource:
                         "reply_jid": jid,  # Use exact chat_jid so Go bridge /api/send matches the /ai anchor
                         "name": chat_name,
                         "ts": ts_norm,
-                        "command": cmd_text or "Analizza il messaggio citato o gli ultimi messaggi e proponi cosa fare.",
+                        "command": cmd_text or "Analyze the quoted message or latest messages and suggest what to do.",
                         "quoted_message": quoted_msg,
                         "context": _load_recent_chat_context(db_path, jid, limit=15),
                     })

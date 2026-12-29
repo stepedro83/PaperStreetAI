@@ -162,7 +162,7 @@ def main():
         file_path = sys.argv[2]
         caption = " ".join(sys.argv[3:]) if len(sys.argv) > 3 else None
         res = tg_upload_file(token, chat_id, file_path, caption=caption)
-        record_pending_context(f"[Allegato inviato: {os.path.basename(file_path)}] {caption or ''}".strip())
+        record_pending_context(f"[Attachment sent: {os.path.basename(file_path)}] {caption or ''}".strip())
         print(json.dumps({"ok": res.get("ok"), "message_id": res.get("result", {}).get("message_id")}))
         return
 

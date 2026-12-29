@@ -716,7 +716,7 @@ def run_local_agent(
 
     return {
         "ok": True,
-        "text": "Ho completato le chiamate ai tool richiesti ma il limite di passaggi è stato raggiunto; prova a restringere la domanda.",
+        "text": "Completed the requested tool calls, but the step limit was reached; try narrowing down your question.",
         "runner": "strata",
         "model": mdl,
         "tools_used": used_tools,

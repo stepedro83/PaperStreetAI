@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-token Morning Briefing ("Telegram di sveglia") for paperstreet-ai.
+"""Zero-token Morning Briefing (daily wake-up Telegram summary) for paperstreet-ai.
 
 Combines:
   1. Today's & upcoming 7-day Google Calendar events (Calendar REST API)
@@ -104,8 +104,9 @@ def fetch_calendar_events(days=7):
 
     today_str = now.strftime("%Y-%m-%d")
     today_events, upcoming_events = [], []
+    is_it = (os.environ.get("WIKI_LANGUAGE") or "English").strip().lower().startswith("it")
     for ev in data.get("items") or []:
-        summary = (ev.get("summary") or "(senza titolo)").strip()
+        summary = (ev.get("summary") or ("(senza titolo)" if is_it else "(untitled)")).strip()
         start = ev.get("start") or {}
         raw_dt = start.get("dateTime") or start.get("date") or ""
         loc = (ev.get("location") or "").strip()
@@ -115,7 +116,8 @@ def fetch_calendar_events(days=7):
             label = f"`{hhmm}` **{summary}**" + (f" ({loc})" if loc else "")
         else:
             day = raw_dt[:10]
-            label = f"**{summary}** *(tutto il giorno)*" + (f" ({loc})" if loc else "")
+            all_day_lbl = "tutto il giorno" if is_it else "all day"
+            label = f"**{summary}** *({all_day_lbl})*" + (f" ({loc})" if loc else "")
         if day == today_str:
             today_events.append(label)
         else:

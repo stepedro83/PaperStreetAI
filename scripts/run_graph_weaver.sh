@@ -100,10 +100,10 @@ Consolidation procedure:
    - Keep ${WIKI_DIR}/index.md updated with any newly created entity/concept/synthesis pages and append 1 concise line to ${WIKI_DIR}/log.md.
 
 RESPONSE FORMAT (strictly concise, structured):
-🕸️ Graph Batch #${batch_num}: <N> sources collegati (<M> nuovi [[wikilink]])
-👤 Entità: <create/aggiornate>
-🧩 Concetti/Progetti: <aggiornati>
-📅 Eventi/Scadenze: <estratti o nessuna novità>
+🕸️ Graph Batch #${batch_num}: <N> sources linked (<M> new [[wikilinks]])
+👤 Entities: <created/updated>
+🧩 Concepts/Projects: <updated>
+📅 Events/Deadlines: <extracted or none>
 EOF
 )"
 
@@ -149,7 +149,7 @@ for line in reversed(raw.splitlines()):
 if isinstance(parsed, dict):
     dur = int(round(parsed.get("duration_seconds") or 0))
     tok = (parsed.get("usage") or {}).get("total_tokens") or 0
-    resp = (parsed.get("response") or parsed.get("result") or "(nessun output)").strip()
+    resp = (parsed.get("response") or parsed.get("result") or "(no output)").strip()
     print(resp)
     print(f"⏱ {dur}s • {tok:,} tok")
 else:

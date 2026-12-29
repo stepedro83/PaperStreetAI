@@ -226,7 +226,7 @@ def run_agy(prompt, conversation_id=None, model=None, _retried_fallback=False):
         )
         if res.get("ok"):
             return res.get("text") or "(empty response)", res.get("conversation_id") or conversation_id
-        return f"⚠️ Errore {res.get('runner', active_runner)}: {res.get('error') or 'unknown error'}", conversation_id
+        return f"⚠️ Error ({res.get('runner', active_runner)}): {res.get('error') or 'unknown error'}", conversation_id
 
     active_model = model if _retried_fallback else select_realtime_model(model)
     cmd = [
@@ -288,14 +288,14 @@ def run_agy(prompt, conversation_id=None, model=None, _retried_fallback=False):
                         or parsed.get("text")
                         or parsed.get("content")
                         or (f"⚠️ Azione negata: {', '.join(str(d.get('display_name') or d.get('action')) for d in denied)}" if denied else "")
-                        or (f"⚠️ {err_msg}" if err_msg else "(nessuna risposta testuale)")
+                        or (f"⚠️ {err_msg}" if err_msg else "(no text response)")
                     )
                     break
             except json.JSONDecodeError:
                 continue
 
     if proc.returncode != 0 and not reply_text:
-        reply_text = f"⚠️ Errore agy (exit {proc.returncode}):\n{err[:1500]}"
+        reply_text = f"⚠️ Error agy (exit {proc.returncode}):\n{err[:1500]}"
     elif not reply_text and err:
         reply_text = f"⚠️ Output vuoto. Stderr:\n{err[:1500]}"
 
@@ -340,28 +340,28 @@ def _handle_send_confirm_callback(token, allowed_chat_id, cb, confirm_secret):
     if cb_data.startswith("cancel_send:"):
         req_id = cb_data.split(":", 1)[1].strip()
         send_confirm.consume_pending_send(req_id)
-        _answer("Invio annullato")
-        _edit("❌ Invio annullato.")
+        _answer("Send cancelled")
+        _edit("❌ Send cancelled.")
         return
 
     if not cb_data.startswith("confirm_send:"):
-        _answer("Azione non riconosciuta")
+        _answer("Unknown action")
         return
 
     req_id = cb_data.split(":", 1)[1].strip()
     pending, status = send_confirm.consume_pending_send(req_id)
     if status == "expired":
-        _answer("Richiesta scaduta")
-        _edit("⌛ Richiesta scaduta. Chiedi di nuovo se vuoi inviare.")
+        _answer("Request expired")
+        _edit("⌛ Request expired. Ask again if you still want to send.")
         return
     if status != "ok" or not pending:
-        _answer("Richiesta già usata o non trovata")
-        _edit("⚠️ Richiesta già gestita o non trovata.")
+        _answer("Request already used or not found")
+        _edit("⚠️ Request already handled or not found.")
         return
 
     if not confirm_secret:
-        _answer("Errore configurazione")
-        _edit("⚠️ SEND_CONFIRM_SECRET non configurato su telegram-bridge.")
+        _answer("Configuration error")
+        _edit("⚠️ SEND_CONFIRM_SECRET is not configured on telegram-bridge.")
         return
 
     channel = pending.get("channel")
@@ -398,19 +398,19 @@ def _handle_send_confirm_callback(token, allowed_chat_id, cb, confirm_secret):
         ok = bool(res.get("ok") or res.get("success"))
         if ok:
             preview = message if len(message) <= 600 else message[:600] + "…"
-            _answer("✅ Inviato!")
-            _edit(f"✅ Inviato su {chan_label} a {display}:\n{preview}")
+            _answer("✅ Sent!")
+            _edit(f"✅ Sent via {chan_label} to {display}:\n{preview}")
         else:
             err = res.get("error") or res.get("message") or str(res)
-            _answer("⚠️ Errore invio")
-            _edit(f"⚠️ Errore invio su {chan_label} a {display}: {err}")
+            _answer("⚠️ Send error")
+            _edit(f"⚠️ Failed to send via {chan_label} to {display}: {err}")
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", "ignore")[:300]
-        _answer(f"Errore HTTP {exc.code}")
-        _edit(f"⚠️ Errore invio su {chan_label} a {display}: HTTP {exc.code} {body}")
+        _answer(f"HTTP Error {exc.code}")
+        _edit(f"⚠️ Failed to send via {chan_label} to {display}: HTTP {exc.code} {body}")
     except Exception as exc:
-        _answer("⚠️ Errore invio")
-        _edit(f"⚠️ Errore invio su {chan_label} a {display}: {exc}")
+        _answer("⚠️ Send error")
+        _edit(f"⚠️ Failed to send via {chan_label} to {display}: {exc}")
 
 
 def main():
@@ -525,11 +525,11 @@ def main():
                     try:
                         attachment_path = download_tg_attachment(token, msg)
                     except Exception as e:
-                        send_message(token, chat_id, f"⚠️ Impossibile scaricare l'allegato: {e}")
+                        send_message(token, chat_id, f"⚠️ Unable to download attachment: {e}")
                         continue
 
                 if not text and not attachment_path:
-                    send_message(token, chat_id, "Tipo di messaggio non supportato.")
+                    send_message(token, chat_id, "Unsupported message type.")
                     continue
 
                 # Build prompt with proactive context (dedicated file, zero race with state.json)
@@ -539,19 +539,19 @@ def main():
                 consumed_ctx_ids = {item.get("id") for item in pending_ctx if isinstance(item, dict) and item.get("id")}
                 vpn_ui_url = os.environ.get("VPN_PUBLIC_URL", "http://localhost:8088").rstrip("/")
                 parts = [
-                    "[Canale: Telegram. "
-                    "1) Per cercare nella knowledge-wiki usa prima il RAG locale: `python3 /home/paperstreet/app/scripts/wiki_rag.py --search \"<query>\" --top 6`. "
-                    "2) Se l'utente chiede di ricevere un file/foto/PDF su Telegram, includi una riga `[[SEND_FILE:/percorso/assoluto/del/file]]`. "
-                    "3) Per leggere visivamente immagini/PDF scansionati e ascoltare vocali: WhatsApp MCP `download_media` + `read_file`; "
+                    "[Channel: Telegram. "
+                    "1) To search the knowledge-wiki, run local RAG first: `python3 /home/paperstreet/app/scripts/wiki_rag.py --search \"<query>\" --top 6`. "
+                    "2) If the user asks to receive a file/photo/PDF on Telegram, include a line `[[SEND_FILE:/absolute/path/to/file]]`. "
+                    "3) To visually inspect images/scanned PDFs and listen to voice notes: WhatsApp MCP `download_media` + `read_file`; "
                     "Drive `python3 /home/paperstreet/app/scripts/fetch_media.py drive <file_id>` + `read_file`; "
                     "Gmail `python3 /home/paperstreet/app/scripts/fetch_media.py gmail <message_id>` + `read_file`. "
-                    "Per gli AUDIO/VOCALI (WhatsApp o Telegram), ascolta direttamente il file con `read_file` e includi sempre oltre al contenuto anche una breve **sentiment & context analysis vocale** (tono/emozione/prosodia, stanchezza/ironia/calore, ambiente/rumore di fondo). "
-                    "4) Google Calendar: quando emerge un appuntamento/impegno confermato con data/ora, controlla con `get_events` e aggiungilo con `manage_event` senza duplicati. "
-                    f"5) Browser Brave (login/2FA/CAPTCHA): se una sessione browser richiede login manuale, 2FA o CAPTCHA, FERMATI e invia all'utente il link diretto via VPN alla UI del browser: {vpn_ui_url}/#browser. "
-                    "6) Torrent / Download (su richiesta dell'utente): usa `python3 /home/paperstreet/app/scripts/torrent_ctl.py add \"<magnet_o_url>\"` (oppure `list`, `pause <id>`, `resume <id>`, `remove <id>`). "
-                    "7) Telefonate in uscita (anche verso terzi es. ristoranti/prenotazioni, su richiesta esplicita dell'utente): usa `python3 /home/paperstreet/app/scripts/voice_call.py --to \"+<E164>\" --purpose \"<obiettivo_chiaro>\"`. "
-                    "8) Libreria Multimediale `*arr` (Radarr/Sonarr/Lidarr/Prowlarr — MAI usare localhost:7878 o hostname esterni): usa `python3 /home/paperstreet/app/scripts/media_ctl.py` (`status`, `queue`, `search-movie \"<q>\"`, `add-movie <tmdb_id> --search`, `search-series \"<q>\"`, `add-series <tvdb_id> --search`, `search-music \"<q>\"`, `add-artist <foreign_id> --root /data/music --search`). "
-                    "9) Libreria Frigate volti/targhe/animali: usa `python3 /home/paperstreet/app/scripts/vision_library.py` (`list`, `sync-frigate-faces`, `add-face`, `add-plate`, `add-pet`).]"
+                    "For AUDIO/VOICE notes (WhatsApp or Telegram), listen directly with `read_file` and always include a brief **vocal sentiment & context analysis** (tone/emotion/prosody, fatigue/irony/warmth, background sound). "
+                    "4) Google Calendar: when a confirmed appointment/event with date/time appears, check `get_events` and add it via `manage_event` without duplicates. "
+                    f"5) Brave Browser (login/2FA/CAPTCHA): if a browser session requires manual login, 2FA, or CAPTCHA, STOP and send the user the direct VPN link to the browser UI: {vpn_ui_url}/#browser. "
+                    "6) Torrents / Downloads (only on explicit user request): use `python3 /home/paperstreet/app/scripts/torrent_ctl.py add \"<magnet_or_url>\"` (or `list`, `pause <id>`, `resume <id>`, `remove <id>`). "
+                    "7) Outbound phone calls (including third parties, only on explicit user request): use `python3 /home/paperstreet/app/scripts/voice_call.py --to \"+<E164>\" --purpose \"<clear_goal>\"`. "
+                    "8) `*arr` Media Library (Radarr/Sonarr/Lidarr/Prowlarr — NEVER call localhost:7878 or external hostnames): use `python3 /home/paperstreet/app/scripts/media_ctl.py` (`status`, `queue`, `search-movie \"<q>\"`, `add-movie <tmdb_id> --search`, `search-series \"<q>\"`, `add-series <tvdb_id> --search`, `search-music \"<q>\"`, `add-artist <foreign_id> --root /data/music --search`). "
+                    "9) Frigate faces/plates/pets library: use `python3 /home/paperstreet/app/scripts/vision_library.py` (`list`, `sync-frigate-faces`, `add-face`, `add-plate`, `add-pet`).]"
                 ]
                 if pending_ctx:
                     ctx_lines = "\n".join(
@@ -559,7 +559,7 @@ def main():
                         for item in pending_ctx
                     )
                     parts.append(
-                        f"[Contesto ultimi avvisi proattivi inviati su Telegram (l'utente potrebbe rispondere direttamente a uno di questi):\n{ctx_lines}\n]"
+                        f"[Recent proactive alerts sent on Telegram (the user may be replying to one of these):\n{ctx_lines}\n]"
                     )
 
                 voice_transcript = ""
@@ -569,17 +569,17 @@ def main():
                         print(f"[telegram_bridge] Voice STT ok ({len(voice_transcript)}c)", flush=True)
 
                 if attachment_path:
-                    parts.append(f"[Allegato inviato dall'utente su Telegram, salvato in: {attachment_path}]")
+                    parts.append(f"[Attachment sent by user on Telegram, saved at: {attachment_path}]")
 
                 if voice_transcript:
-                    parts.append(f"[Trascrizione automatica del messaggio vocale Telegram]:\n{voice_transcript}")
+                    parts.append(f"[Automatic transcription of Telegram voice message]:\n{voice_transcript}")
 
                 if text:
-                    parts.append(f"Messaggio dell'utente:\n{text}")
+                    parts.append(f"User message:\n{text}")
                 elif voice_transcript:
-                    parts.append("Rispondi al messaggio vocale trascritto sopra.")
+                    parts.append("Reply to the voice message transcribed above.")
                 else:
-                    parts.append("Analizza l'allegato inviato e dimmi come posso aiutarti.")
+                    parts.append("Analyze the attached file and let me know how you can help.")
 
                 prompt_to_send = "\n\n".join(parts)
 
@@ -648,13 +648,13 @@ def main():
                         try:
                             tg_upload_file(token, chat_id, fpath)
                         except Exception as fe:
-                            send_message(token, chat_id, f"⚠️ Impossibile inviare il file {fpath}: {fe}")
+                            send_message(token, chat_id, f"⚠️ Unable to send file {fpath}: {fe}")
                     if not clean_reply and not files_to_send:
-                        send_message(token, chat_id, "(nessuna risposta)")
+                        send_message(token, chat_id, "(no response)")
                 except subprocess.TimeoutExpired:
-                    send_message(token, chat_id, "⏱️ Timeout (5 min): la richiesta sta impiegando troppo tempo.")
+                    send_message(token, chat_id, "⏱️ Timeout (5 min): the request is taking too long.")
                 except Exception as e:
-                    send_message(token, chat_id, f"⚠️ Errore interno bridge: {e}")
+                    send_message(token, chat_id, f"⚠️ Internal bridge error: {e}")
                 finally:
                     stop_typing.set()
 

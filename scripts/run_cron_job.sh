@@ -70,11 +70,11 @@ Compact topic-complete procedure (finish coherent units rather than tiny fragmen
 7. ${evening_rule}
 
 RESPONSE FORMAT (strictly concise, plain structured lines — no verbose prose, no file:// links):
-📧 Gmail (<slice>): <N> distillati (<titoli brevi>), <M> noise
-📁 Drive: <N> distillati (<nomi file>)
-💬 WhatsApp: <N> nuovi msg, <M> backfill (<nomi chat>)
-✈️ Telegram: <N> nuovi msg, <M> backfill (<nomi DM>)
-🚨 Urgenze: <nessuna | breve descrizione>
+📧 Gmail (<slice>): <N> distilled (<short titles>), <M> noise
+📁 Drive: <N> distilled (<file names>)
+💬 WhatsApp: <N> new msg, <M> backfill (<chat names>)
+✈️ Telegram: <N> new msg, <M> backfill (<DM names>)
+🚨 Urgent: <none | brief summary>
 EOF
 )"
 
@@ -126,7 +126,7 @@ for line in reversed(raw.splitlines()):
 if isinstance(parsed, dict):
     dur = int(round(parsed.get("duration_seconds") or 0))
     tok = (parsed.get("usage") or {}).get("total_tokens") or 0
-    resp = (parsed.get("response") or parsed.get("result") or "(nessun output)").strip()
+    resp = (parsed.get("response") or parsed.get("result") or "(no output)").strip()
     print(resp)
     print(f"⏱ {dur}s • {tok:,} tok")
 else:

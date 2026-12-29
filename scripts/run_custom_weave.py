@@ -162,10 +162,10 @@ Targeted Reprocessing & Graph Weaving procedure for "{query}":
    - Ensure the canonical node is listed in {WIKI_DIR}/index.md and append 1 concise summary line to {WIKI_DIR}/log.md.
 
 RESPONSE FORMAT (concise, structured):
-🕸️ Custom Weave ("{query}"): <N> file rielaborati (<M> [[wikilink]] collegati)
-👤 Nodo principale: <wiki/entities/... o wiki/concepts/...>
-🔗 Relazioni mappate: <elenco breve entità/gruppi/concetti collegati>
-📅 Timeline/Eventi: <aggiornati o nessuna novità>
+🕸️ Custom Weave ("{query}"): <N> files re-woven (<M> [[wikilinks]] linked)
+👤 Primary node: <wiki/entities/... or wiki/concepts/...>
+🔗 Mapped relations: <brief list of linked entities/groups/concepts>
+📅 Timeline/Events: <updated or none>
 """
         if active_runner and active_runner != "agy":
             scripts_dir = os.path.dirname(os.path.abspath(__file__))
@@ -214,7 +214,7 @@ RESPONSE FORMAT (concise, structured):
         if isinstance(parsed, dict):
             dur = int(round(parsed.get("duration_seconds") or 0))
             tok = (parsed.get("usage") or {}).get("total_tokens") or 0
-            resp = (parsed.get("response") or parsed.get("result") or "(nessun output)").strip()
+            resp = (parsed.get("response") or parsed.get("result") or "(no output)").strip()
             print(resp, flush=True)
             print(f"⏱ {dur}s • {tok:,} tok", flush=True)
         else:

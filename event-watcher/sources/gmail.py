@@ -22,9 +22,9 @@ NOTIFY_SCRIPT = os.path.join(
 def _notify_oauth_expired(reason):
     """Send a zero-LLM Telegram alert when Google OAuth refresh fails."""
     msg = (
-        "⚠️ **Google Workspace OAuth scaduto/revocato** (`"
+        "⚠️ **Google Workspace OAuth expired/revoked** (`"
         + str(reason)[:120]
-        + "`).\nGmail/Drive sul server non sono accessibili finché non rinnovi il token."
+        + "`).\nGmail/Drive on the server are unavailable until you renew the token."
     )
     try:
         subprocess.run(

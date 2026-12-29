@@ -185,13 +185,13 @@ Max 8 entities, max 6 concepts, max 8 timeline items. Do not invent facts or dat
                     st = full.stat()
                     cons[rel] = {"mtime": int(st.st_mtime), "size": int(st.st_size)}
             wiki.save_json_atomic(mpath, manifest)
-        print(f"🕸️ Graph Batch #{args.batch_num}: {len(docs)} sources collegati ({total_links} aggiornamenti)")
+        print(f"🕸️ Graph Batch #{args.batch_num}: {len(docs)} sources linked ({total_links} updates)")
     else:
-        print(f'🕸️ Custom Weave ("{args.query}"): {len(docs)} file rielaborati ({total_links} aggiornamenti)')
+        print(f'🕸️ Custom Weave ("{args.query}"): {len(docs)} files re-woven ({total_links} updates)')
 
-    print(f"👤 Entità: {', '.join(ent_updated) if ent_updated else 'nessuna modifica'}")
-    print(f"🧩 Concetti/Progetti: {', '.join(con_updated) if con_updated else 'nessuna modifica'}")
-    print(f"📅 Eventi/Scadenze: {f'{tl_added} estratti' if tl_added else 'nessuna novità'}")
+    print(f"👤 Entities: {', '.join(ent_updated) if ent_updated else 'no changes'}")
+    print(f"🧩 Concepts/Projects: {', '.join(con_updated) if con_updated else 'no changes'}")
+    print(f"📅 Events/Deadlines: {f'{tl_added} extracted' if tl_added else 'no new items'}")
     print(f"⏱ {dur}s • local/{LOCAL_LLM_NAME} ({res.get('model')})")
     return 0
 

@@ -120,7 +120,7 @@ def split_text_chunks(text: str, max_len: int = MAX_CHUNK_CHARS):
 
 def send_formatted_message(tg_call_fn, token, chat_id, text, timeout=15):
     """Send text via Telegram HTML parse_mode with automatic plain-text fallback."""
-    text = (text or "(nessuna risposta)").strip()
+    text = (text or "(no response)").strip()
     last_res = None
     for chunk in split_text_chunks(text):
         html_chunk = markdown_to_telegram_html(chunk)

@@ -4,7 +4,7 @@
 Rules (zero-token, deterministic):
 - Extracts all dates in each `- [ ]` item (`YYYY-MM-DD`, `YYYY-MM`, or `DD/MM/YYYY`).
   - For `YYYY-MM` without a day, uses the last day of that month.
-  - When multiple dates appear (e.g. date range or "created X ... entro Y"), uses
+  - When multiple dates appear (e.g. date range or "created X ... due Y"), uses
     the LATEST date as the item's effective expiration date.
 - Items whose effective date is older than `--grace-days` (default: 2 days)
   before today are automatically removed (all details remain in wiki/sources/).

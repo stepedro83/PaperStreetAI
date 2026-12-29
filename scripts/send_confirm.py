@@ -97,8 +97,8 @@ def _tg_send_inline(bot_token: str, chat_id: Any, text: str, req_id: str) -> dic
         "reply_markup": {
             "inline_keyboard": [
                 [
-                    {"text": "✅ Conferma invio", "callback_data": f"confirm_send:{req_id}"},
-                    {"text": "❌ Annulla", "callback_data": f"cancel_send:{req_id}"},
+                    {"text": "✅ Confirm send", "callback_data": f"confirm_send:{req_id}"},
+                    {"text": "❌ Cancel", "callback_data": f"cancel_send:{req_id}"},
                 ]
             ]
         },
@@ -165,10 +165,10 @@ def queue_pending_send(
     display = f"{recipient_label} ({rec_clean})" if recipient_label and recipient_label != rec_clean else rec_clean
     preview = msg_clean if len(msg_clean) <= 1000 else msg_clean[:1000] + "…"
     prompt_text = (
-        f"✉️ Conferma invio ({channel_label})\n"
-        f"Destinatario: {display}\n"
-        f"Messaggio:\n{preview}\n\n"
-        f"⏱ Valido per {ttl} min"
+        f"✉️ Confirm send ({channel_label})\n"
+        f"Recipient: {display}\n"
+        f"Message:\n{preview}\n\n"
+        f"⏱ Valid for {ttl} min"
     )
     try:
         tg_res = _tg_send_inline(bot_token, allowed_chat_id, prompt_text, req_id)
@@ -188,8 +188,8 @@ def queue_pending_send(
         "request_id": req_id,
         "expires_in_minutes": ttl,
         "message": (
-            f"Richiesta di conferma 1-tap inviata su Telegram per {display} ({channel_label}), "
-            f"valida {ttl} min. Attendi che l'utente prema ✅ Conferma invio (non chiedere di modificare .env)."
+            f"1-tap confirmation request sent on Telegram for {display} ({channel_label}), "
+            f"valid for {ttl} min. Wait for the user to tap ✅ Confirm send (do not ask to edit .env)."
         ),
     }
 

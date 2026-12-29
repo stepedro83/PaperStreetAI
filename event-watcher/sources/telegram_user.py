@@ -177,7 +177,7 @@ class TelegramUserSource:
                             "chat_id": cid,
                             "name": chat_name,
                             "ts": ts_str,
-                            "command": cmd_text or "Analizza il messaggio citato o gli ultimi messaggi e proponi cosa fare.",
+                            "command": cmd_text or "Analyze the quoted message or latest messages and suggest what to do.",
                             "quoted_message": quoted_msg,
                             "context": _load_recent_chat_context(db_path, cid, limit=15),
                         }

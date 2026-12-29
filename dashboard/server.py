@@ -1985,7 +1985,7 @@ HTML_PAGE = """<!DOCTYPE html>
             <div style="color:var(--muted);font-size:.82rem;text-align:center;padding:24px 0;">Loading conversation…</div>
           </div>
           <div class="ps-chat-input">
-            <input id="ps-chat-in" type="text" placeholder="Parla con Marla…" autocomplete="off" oninput="updatePsActionBtn()" onkeydown="if(event.key==='Enter')sendPsWebChat()" />
+            <input id="ps-chat-in" type="text" placeholder="Ask Marla…" autocomplete="off" oninput="updatePsActionBtn()" onkeydown="if(event.key==='Enter')sendPsWebChat()" />
             <button id="ps-chat-action" class="ps-circle-btn mic" onclick="onPsActionClick()" title="Send / Voice">🎤</button>
           </div>
         </div>
@@ -1994,14 +1994,14 @@ HTML_PAGE = """<!DOCTYPE html>
         <div class="card" style="margin-bottom:0;padding:12px 14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
             <span style="font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);">Marla Voice, Services &amp; MCPs</span>
-            <button id="voice-call-toggle-btn" onclick="toggleVoiceCall()" style="color:#34d399;border:1px solid #1f3a33;background:#0d1a18;border-radius:8px;padding:6px 12px;font-weight:600;">📞 Parla con Marla</button>
+            <button id="voice-call-toggle-btn" onclick="toggleVoiceCall()" style="color:#34d399;border:1px solid #1f3a33;background:#0d1a18;border-radius:8px;padding:6px 12px;font-weight:600;">📞 Talk to Marla</button>
           </div>
 
           <div id="voice-call-bar" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:10px;border:1px solid #1f3a33;background:#0d1a18;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
               <div style="display:flex;align-items:center;gap:10px;">
                 <span id="voice-dot" style="width:10px;height:10px;border-radius:50%;background:#64748b;display:inline-block;"></span>
-                <strong style="font-size:.88rem;color:#e2e8f0;">Parla con Marla (Live Voice • Gemini Live HD)</strong>
+                <strong style="font-size:.88rem;color:#e2e8f0;">Talk to Marla (Live Voice • Gemini Live HD)</strong>
                 <span id="voice-status" style="font-size:.8rem;color:#94a3b8;">Ready</span>
               </div>
               <div style="display:flex;gap:8px;">
@@ -2279,7 +2279,7 @@ HTML_PAGE = """<!DOCTYPE html>
         </select>
         <input id="custom-query" type="text" placeholder="Contact or group name (e.g. Mario, Family)..." style="flex:1;min-width:220px;background:#0d1117;color:var(--text);border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:.82rem;" onkeydown="if(event.key==='Enter')triggerCustomImport()" />
         <button onclick="triggerCustomImport()" id="custom-btn">Run Custom Import</button>
-        <button onclick="triggerCustomWeave()" id="custom-weave-btn" title="Rielabora tutti i dati in wiki per questo contatto/topic e crea i collegamenti nel grafo">🕸️ Custom Weave</button>
+        <button onclick="triggerCustomWeave()" id="custom-weave-btn" title="Re-weave all wiki notes for this contact/topic and link them in the graph">🕸️ Custom Weave</button>
       </div>
     </div>
     <div class="card">
@@ -2928,12 +2928,12 @@ async function refreshBraveState() {
     if (d.running) {
       const idleMin = Math.floor((d.idle_seconds || 0) / 60);
       const label = d.ready
-        ? `Attivo (${d.active_clients || 0} client • idle ${idleMin}/${d.auto_stop_minutes}m)`
-        : 'Avvio in corso…';
+        ? `Running (${d.active_clients || 0} client • idle ${idleMin}/${d.auto_stop_minutes}m)`
+        : 'Starting…';
       pill.innerHTML = `<span class="dot ${d.ready ? 'ok' : 'wait'}"></span>${label}`;
       btn.textContent = 'Stop Brave';
     } else {
-      pill.innerHTML = '<span class="dot off"></span>Spento (0% CPU)';
+      pill.innerHTML = '<span class="dot off"></span>Stopped (0% CPU)';
       btn.textContent = 'Start Brave';
     }
   } catch (e) {}
@@ -3999,7 +3999,7 @@ async function toggleVoiceCall() {
     _vWs.onmessage = (ev) => {
       if (typeof ev.data === 'string') {
         const msg = JSON.parse(ev.data);
-        if (msg.type === 'ready') { _vSetStatus('Connesso — parla pure!', '#10b981'); _vLog('Sessione Gemini Live attiva (Wiki R/W + HA + Telegram)'); }
+        if (msg.type === 'ready') { _vSetStatus('Connected — speak now!', '#10b981'); _vLog('Gemini Live session active (Wiki R/W + HA + Telegram)'); }
         else if (msg.type === 'interrupted') { _vClearPlayback(); }
         else if (msg.type === 'tool') { _vLog(`Tool: ${msg.name}(${JSON.stringify(msg.args || {})})`); }
         else if (msg.type === 'hangup') {
@@ -4007,7 +4007,7 @@ async function toggleVoiceCall() {
           const waitMs = _vOutCtx ? Math.max(0, (_vNextPlay - _vOutCtx.currentTime) * 1000) + 300 : 300;
           setTimeout(() => stopVoiceCall(), Math.min(waitMs, 5000));
         }
-        else if (msg.type === 'error') { _vSetStatus('Errore: ' + msg.message, '#ef4444'); _vLog('ERRORE: ' + msg.message); }
+        else if (msg.type === 'error') { _vSetStatus('Error: ' + msg.message, '#ef4444'); _vLog('ERROR: ' + msg.message); }
       } else if (ev.data instanceof ArrayBuffer && _vOutCtx) {
         const i16 = new Int16Array(ev.data);
         const f32 = new Float32Array(i16.length);
@@ -4026,9 +4026,9 @@ async function toggleVoiceCall() {
     };
 
     _vWs.onclose = () => { stopVoiceCall(); };
-    _vWs.onerror = () => { _vSetStatus('Errore WebSocket', '#ef4444'); };
+    _vWs.onerror = () => { _vSetStatus('WebSocket error', '#ef4444'); };
   } catch (err) {
-    _vSetStatus('Microfono non disponibile: ' + err.message, '#ef4444');
+    _vSetStatus('Microphone unavailable: ' + err.message, '#ef4444');
     stopVoiceCall(true);
   }
 }
@@ -4047,9 +4047,9 @@ function stopVoiceCall(keepBar) {
   _vMuted = false;
   const btn = document.getElementById('voice-call-toggle-btn');
   const muteBtn = document.getElementById('voice-mute-btn');
-  if (btn) btn.textContent = '📞 Parla con Marla';
+  if (btn) btn.textContent = '📞 Talk to Marla';
   if (muteBtn) { muteBtn.style.display = 'none'; muteBtn.textContent = '🎙️ Mute'; }
-  _vSetStatus('Chiamata terminata', '#64748b');
+  _vSetStatus('Call ended', '#64748b');
   if (!keepBar) { const bar = document.getElementById('voice-call-bar'); if (bar) bar.style.display = 'none'; }
 }
 </script>

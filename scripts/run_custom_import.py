@@ -351,7 +351,7 @@ def run_agy(prompt):
     if isinstance(parsed, dict):
         dur = int(round(parsed.get("duration_seconds") or 0))
         tok = (parsed.get("usage") or {}).get("total_tokens") or 0
-        resp = (parsed.get("response") or parsed.get("result") or "(nessun output)").strip()
+        resp = (parsed.get("response") or parsed.get("result") or "(no output)").strip()
         print(resp, flush=True)
         print(f"⏱ {dur}s • {tok:,} tok", flush=True)
         return proc.returncode
@@ -381,9 +381,9 @@ def main():
     if args.source == "whatsapp":
         matches = resolve_whatsapp_jids(query)
         if not matches:
-            print(f"[custom_import] Nessuna chat WhatsApp trovata per '{query}'.", flush=True)
+            print(f"[custom_import] No WhatsApp chat found for '{query}'.", flush=True)
             sys.exit(1)
-        print(f"[custom_import] Trovate {len(matches)} chat per '{query}':", flush=True)
+        print(f"[custom_import] Found {len(matches)} chat(s) for '{query}':", flush=True)
         for m in matches:
             print(f"  • {m['name']} ({m['jid']}): {m['count']} msgs ({m['oldest']} -> {m['newest']})", flush=True)
         sync_whatsapp_jids(matches)
@@ -399,17 +399,17 @@ def main():
             f"3. Create or completely refresh a cohesive source page in {WIKI_DIR}/wiki/sources/whatsapp-...md covering the ENTIRE history from oldest to newest.\n"
             f"4. Update {WIKI_DIR}/whatsapp_manifest.json (mark matched JIDs 'compiled' with updated msg_count & oldest_message_at), {WIKI_DIR}/index.md, and append 1 line to {WIKI_DIR}/log.md.\n\n"
             "RESPONSE FORMAT (concise, structured):\n"
-            "💬 WhatsApp Custom Import: <nome> (<totale msg>, <data inizio> → <data fine>)\n"
-            "📝 Nota: <nome file .md creato/aggiornato>\n"
-            "📌 Punti chiave: <3-5 bullet sintetici>"
+            "💬 WhatsApp Custom Import: <name> (<total msg>, <start date> → <end date>)\n"
+            "📝 Note: <created/updated .md filename>\n"
+            "📌 Key points: <3-5 concise bullets>"
         )
 
     elif args.source == "telegram":
         matches = resolve_telegram_chats(query)
         if not matches:
-            print(f"[custom_import] Nessuna chat Telegram DM trovata per '{query}'.", flush=True)
+            print(f"[custom_import] No Telegram DM found for '{query}'.", flush=True)
             sys.exit(1)
-        print(f"[custom_import] Trovate {len(matches)} chat Telegram DM per '{query}':", flush=True)
+        print(f"[custom_import] Found {len(matches)} Telegram DM(s) for '{query}':", flush=True)
         for m in matches:
             uname = f" @{m['username']}" if m.get("username") else ""
             print(f"  • {m['name']}{uname} (chat_id={m['chat_id']}): {m['count']} msgs ({m['oldest']} -> {m['newest']})", flush=True)
@@ -426,14 +426,14 @@ def main():
             f"3. Create or completely refresh a cohesive source page in {WIKI_DIR}/wiki/sources/telegram-...md covering the ENTIRE history from oldest to newest.\n"
             f"4. Update {WIKI_DIR}/telegram_manifest.json (mark matched chat_ids 'compiled' with updated msg_count & first_message_time), {WIKI_DIR}/index.md, and append 1 line to {WIKI_DIR}/log.md.\n\n"
             "RESPONSE FORMAT (concise, structured):\n"
-            "✈️ Telegram Custom Import: <nome> (<totale msg>, <data inizio> → <data fine>)\n"
-            "📝 Nota: <nome file .md creato/aggiornato>\n"
-            "📌 Punti chiave: <3-5 bullet sintetici>"
+            "✈️ Telegram Custom Import: <name> (<total msg>, <start date> → <end date>)\n"
+            "📝 Note: <created/updated .md filename>\n"
+            "📌 Key points: <3-5 concise bullets>"
         )
 
     elif args.source == "drive":
         files = resolve_drive_folder(query)
-        print(f"[custom_import] Drive folder '{query}': trovati {len(files)} file nel manifest.", flush=True)
+        print(f"[custom_import] Drive folder '{query}': found {len(files)} file(s) in manifest.", flush=True)
         payload = json.dumps(files[:40], ensure_ascii=False, indent=2)
         prompt = (
             f"CUSTOM DRIVE FOLDER IMPORT (Folder query: {query}):\n"
@@ -445,13 +445,13 @@ def main():
             f"2. For any image or scanned/image-only PDF (empty text from `get_drive_file_content`), run `python3 {HOMELAB_DIR}/scripts/fetch_media.py drive <file_id>` and visually inspect the downloaded file or rendered PNG pages with `read_file`.\n"
             f"3. Save/update the wiki note(s) in {WIKI_DIR}/wiki/sources/, mark every processed file 'compiled' in {WIKI_DIR}/manifest.json, update {WIKI_DIR}/index.md, and append 1 line to {WIKI_DIR}/log.md.\n\n"
             "RESPONSE FORMAT (concise, structured):\n"
-            "📁 Drive Custom Import: <cartella> (<N> file distillati)\n"
-            "📝 Nota: <nome file .md>\n"
-            "📌 Punti chiave: <3-5 bullet sintetici>"
+            "📁 Drive Custom Import: <folder> (<N> files distilled)\n"
+            "📝 Note: <.md filename>\n"
+            "📌 Key points: <3-5 concise bullets>"
         )
 
     else:  # gmail
-        print(f"[custom_import] Gmail sender import per 'from:{query}'...", flush=True)
+        print(f"[custom_import] Gmail sender import for 'from:{query}'...", flush=True)
         prompt = (
             f"CUSTOM GMAIL SENDER IMPORT (Sender query: from:{query}):\n"
             f"{security}\n"

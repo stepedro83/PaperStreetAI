@@ -209,7 +209,7 @@ Return ONLY JSON:
                 wiki_root,
                 rel,
                 title,
-                {"Fonte": f"Google Drive ({LOCAL_LLM_NAME})", "Cartella": folder, "File": ", ".join(d["name"] for d in docs)},
+                {"Source": f"Google Drive ({LOCAL_LLM_NAME})", "Folder": folder, "Files": ", ".join(d["name"] for d in docs)},
                 list(data.get("summary") or []),
                 list(data.get("links") or []),
                 overwrite=True,
