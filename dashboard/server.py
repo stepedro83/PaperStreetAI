@@ -1809,7 +1809,8 @@ HTML_PAGE = """<!DOCTYPE html>
   .card.urgent h2 { color: var(--warn); }
   .big { font-size: 1.75rem; font-weight: 700; margin-bottom: 4px; }
   .sub { font-size: 0.82rem; color: var(--muted); }
-  .bar { height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; margin: 10px 0 8px; }
+  .bar { position: relative; height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; margin: 10px 0 8px; }
+  .bar-cap::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.45); pointer-events: none; }
   .bar > div { height: 100%; background: linear-gradient(90deg, #3b82f6, #22c55e); transition: width 0.3s; }
   pre {
     background: #0d131f; border: 1px solid var(--border); border-radius: 10px;
@@ -2043,7 +2044,7 @@ HTML_PAGE = """<!DOCTYPE html>
             <h2>Token Quota (Cap: 50% of 5h)</h2>
             <div class="big" id="tk-pct">-</div>
             <div class="sub" id="tk-sub">5-Hour window: -</div>
-            <div class="bar"><div id="tk-bar-5h" style="width:0%"></div></div>
+            <div class="bar bar-cap" title="50% cron backfill floor"><div id="tk-bar-5h" style="width:0%"></div></div>
             <div class="sub" id="tk-wk-sub" style="margin-top:8px;">Weekly window: -</div>
             <div class="bar"><div id="tk-bar-wk" style="width:0%"></div></div>
             <div class="sub" id="tk-meta"></div>
@@ -2547,20 +2548,23 @@ async function loadStatus() {
     try { return ' • resets ' + new Date(iso).toLocaleString([], {month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'}); }
     catch { return ''; }
   };
-  document.getElementById('tk-pct').textContent = tk.ok ? `${fhRem}% left (5h)` : 'Unavailable';
-  document.getElementById('tk-sub').textContent = `5h: ${fhUsed}% used / ${fhRem}% rem${fmtReset(fam.five_hour_reset)}`;
+  const quotaColor = (rem, warnAt, critAt) => rem <= critAt ? '#ef4444' : (rem <= warnAt ? '#f59e0b' : '#22c55e');
+  const tkPctEl = document.getElementById('tk-pct');
+  tkPctEl.textContent = tk.ok ? `${fhRem}% remaining (5h)` : 'Unavailable';
+  tkPctEl.style.color = tk.ok ? quotaColor(fhRem, 50, 20) : 'var(--muted)';
+  document.getElementById('tk-sub').textContent = `5h remaining: ${fhRem}% (${fhUsed}% used)${fmtReset(fam.five_hour_reset)}`;
   const bar5 = document.getElementById('tk-bar-5h');
-  bar5.style.width = `${fhUsed}%`;
-  bar5.style.background = fhUsed >= 50 ? '#ef4444' : (fhUsed >= 35 ? '#f59e0b' : 'linear-gradient(90deg, #3b82f6, #22c55e)');
+  bar5.style.width = `${fhRem}%`;
+  bar5.style.background = quotaColor(fhRem, 50, 20);
 
-  document.getElementById('tk-wk-sub').textContent = `Weekly: ${wkUsed}% used / ${wkRem}% rem${fmtReset(fam.weekly_reset)}`;
+  document.getElementById('tk-wk-sub').textContent = `Weekly remaining: ${wkRem}% (${wkUsed}% used)${fmtReset(fam.weekly_reset)}`;
   const barW = document.getElementById('tk-bar-wk');
-  barW.style.width = `${wkUsed}%`;
-  barW.style.background = wkRem <= 5 ? '#ef4444' : (wkRem <= 25 ? '#f59e0b' : 'linear-gradient(90deg, #3b82f6, #22c55e)');
+  barW.style.width = `${wkRem}%`;
+  barW.style.background = quotaColor(wkRem, 40, 15);
 
   const cl = tk.claude_gpt || {};
   const clNote = (cl.weekly_remaining !== null && cl.weekly_remaining !== undefined)
-    ? ` | Claude/GPT: 5h ${cl.five_hour_remaining}% / wk ${cl.weekly_remaining}%` : '';
+    ? ` | Claude/GPT: 5h ${cl.five_hour_remaining}% rem / wk ${cl.weekly_remaining}% rem` : '';
   const bfMode = (window._llmRoutingCfg || {}).backfill_mode || 'cloud';
   const localNote = bfMode === 'local'
     ? '🟢 Local (GPU · no cloud quota) | '
