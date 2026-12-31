@@ -294,7 +294,7 @@ def _run_mobile_turn(user_text="", audio_path=None, want_tts=False, reset=False,
     tg_dir = os.path.join(HOMELAB_DIR, "telegram-bridge")
     if tg_dir not in sys.path:
         sys.path.insert(0, tg_dir)
-    from telegram_bridge import run_agy
+    from telegram_bridge import choose_turn_effort, run_agy
     from shared_chat import (
         append_shared_turn,
         get_shared_conversation_id,
@@ -327,7 +327,8 @@ def _run_mobile_turn(user_text="", audio_path=None, want_tts=False, reset=False,
             prompt = f"{hints}\n\n{user_text}"
             display_user = user_text
 
-        reply_text, new_conv_id = run_agy(prompt, conversation_id=conv_id, model=model)
+        turn_effort = choose_turn_effort(user_text)
+        reply_text, new_conv_id = run_agy(prompt, conversation_id=conv_id, model=model, effort=turn_effort)
         audio_id = _maybe_synthesize_mobile_tts(reply_text, want_tts)
         aid, now_iso = append_shared_turn(
             display_user, reply_text, new_conv_id, audio_id=audio_id, source=source

@@ -209,7 +209,44 @@ def select_realtime_model(default_model):
         return default_model
 
 
-def run_agy(prompt, conversation_id=None, model=None, _retried_fallback=False):
+_ESCALATE_RE = re.compile(
+    r"\b("
+    r"think\s+again|think\s+harder|think\s+deeply|deep\s*dive|reason\s+carefully|"
+    r"double[\s-]check|re-?evaluate|analyze\s+thoroughly|step\s+by\s+step|"
+    r"pensa\s+bene|pensaci\s+bene|ripensaci|ragiona(?:ci)?|approfondisci|"
+    r"analizza\s+meglio|ricontrolla|spiega\s+in\s+dettaglio|"
+    r"architecture|architettura|debug|refactor|audit|security|sicurezza|"
+    r"trade-?off|compare|confronta|strategy|strategia|root\s+cause|"
+    r"migrate|migrazione|optimize|ottimizza|contract|contratto|mortgage|mutuo"
+    r")\b|/(?:deep|think|hard)\b",
+    re.I,
+)
+
+
+def choose_turn_effort(user_text: str) -> str:
+    """Escalate to 'high' reasoning for 'think again' or complex tasks, else 'low'."""
+    t = (user_text or "").strip()
+    if not t:
+        return "low"
+    if _ESCALATE_RE.search(t):
+        return "high"
+    if len(t) >= 450 or t.count("?") >= 3 or t.count("\n- ") >= 3:
+        return "high"
+    return "low"
+
+
+def apply_effort_to_model(model: str | None, effort: str) -> tuple[str | None, str | None]:
+    """Return (adjusted_model, cli_effort_flag) without duplicating suffix + --effort."""
+    eff = (effort or "low").strip().lower()
+    if model:
+        for suf in ("-low", "-medium", "-high", "-xhigh"):
+            if model.endswith(suf):
+                return model[: -len(suf)] + f"-{eff}", None
+        return model, eff
+    return None, eff
+
+
+def run_agy(prompt, conversation_id=None, model=None, _retried_fallback=False, effort="low"):
     active_runner = os.environ.get("LLM_RUNNER", "agy").strip().lower()
     if active_runner and active_runner != "agy":
         scripts_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
@@ -223,12 +260,14 @@ def run_agy(prompt, conversation_id=None, model=None, _retried_fallback=False):
             timeout=330,
             conversation_id=conversation_id,
             cwd=WORKSPACE_DIR,
+            effort=effort,
         )
         if res.get("ok"):
             return res.get("text") or "(empty response)", res.get("conversation_id") or conversation_id
         return f"⚠️ Error ({res.get('runner', active_runner)}): {res.get('error') or 'unknown error'}", conversation_id
 
-    active_model = model if _retried_fallback else select_realtime_model(model)
+    base_model = model if _retried_fallback else select_realtime_model(model)
+    active_model, cli_effort = apply_effort_to_model(base_model, effort)
     cmd = [
         AGY_BIN,
         "--mode", "auto",
@@ -241,6 +280,8 @@ def run_agy(prompt, conversation_id=None, model=None, _retried_fallback=False):
         cmd.extend(["--conversation", conversation_id])
     if active_model:
         cmd.extend(["--model", active_model])
+    if cli_effort:
+        cmd.extend(["--effort", cli_effort])
     cmd.extend(["--print", prompt])
 
     env = os.environ.copy()
@@ -583,7 +624,8 @@ def main():
 
                 prompt_to_send = "\n\n".join(parts)
 
-                print(f"[telegram_bridge] Incoming msg (text={len(text)}c, file={bool(attachment_path)}, ctx={len(pending_ctx)})...", flush=True)
+                turn_effort = choose_turn_effort(text or voice_transcript)
+                print(f"[telegram_bridge] Incoming msg (text={len(text)}c, file={bool(attachment_path)}, ctx={len(pending_ctx)}, effort={turn_effort})...", flush=True)
                 stop_typing = start_typing_loop(token, chat_id)
                 try:
                     shared_cid = None
@@ -593,7 +635,7 @@ def main():
                     except Exception:
                         append_shared_turn = None
                     active_cid = shared_cid or state.get("conversation_id")
-                    reply, new_cid = run_agy(prompt_to_send, active_cid, model=model)
+                    reply, new_cid = run_agy(prompt_to_send, active_cid, model=model, effort=turn_effort)
                     if new_cid:
                         state["conversation_id"] = new_cid
                         save_json(STATE_PATH, state)

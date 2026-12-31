@@ -186,6 +186,22 @@ class MinimalSetupTests(unittest.TestCase):
             if m:
                 self.assertTrue((REPO_ROOT / m.group(1)).is_file(), f"Missing crontab script {m.group(1)}")
 
+    def test_marla_dynamic_reasoning_escalation_and_deescalation(self) -> None:
+        tb_dir = str(REPO_ROOT / "telegram-bridge")
+        sys.path.insert(0, tb_dir)
+        try:
+            import telegram_bridge as tb
+            self.assertEqual(tb.choose_turn_effort("Hi Marla, what's on my calendar?"), "low")
+            self.assertEqual(tb.choose_turn_effort("Think again and double-check that"), "high")
+            self.assertEqual(tb.choose_turn_effort("Pensaci bene e fai un audit di sicurezza"), "high")
+            self.assertEqual(tb.choose_turn_effort("Thanks!"), "low")
+            self.assertEqual(tb.apply_effort_to_model("gemini-helium-medium", "low"), ("gemini-helium-low", None))
+            self.assertEqual(tb.apply_effort_to_model("gemini-helium-medium", "high"), ("gemini-helium-high", None))
+            self.assertEqual(tb.apply_effort_to_model("gemini-helium", "high"), ("gemini-helium", "high"))
+        finally:
+            if tb_dir in sys.path:
+                sys.path.remove(tb_dir)
+
 
 if __name__ == "__main__":
     unittest.main()
